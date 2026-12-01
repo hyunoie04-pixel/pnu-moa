@@ -196,12 +196,17 @@ addEventListener('pagehide',()=>flushLog('leave'));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushLog('hidden')});
 /* 다른 화면(내 데이터 등)이 기록을 읽기 전에 남은 묶음을 먼저 내보낸다 */
 const _hpqRead=HPQ.read;HPQ.read=function(){flushLog('read');return _hpqRead()};
-/* 원본 track 대체: 같은 필드에 notice_key·회원 정보를 붙여 기록 */
+/* 원본 track 대체: 같은 필드에 notice_key·회원 정보를 붙여 기록.
+   2026-12-01 수정: 운영에서는 이 함수가 원본 track(서버 events로 보내는 함수)을 가려 버려서 첫 방문(visit) 외 모든 기록
+   (공고 열람·원문 이동·머문 시간·검색·저장 등)이 서버로 가지 않았다(11/27 22:50 KST 배포부터).
+   그래서 운영(시안이 아닐 때)은 원본 track을 그대로 호출하고, 시안일 때만 브라우저에 기록한다. */
+const _origTrack=W.track;
 W.track=function(type,extra){
  extra=Object.assign({},extra||{});
  /* 공고 열람·원문 이동에는 제목 대신 바뀌지 않는 공고 키를 붙인다 (원문 클릭률 = outbound ÷ notice) */
  if(type==='notice'||(type==='outbound'&&extra.tab==='detail')){const hh=decodeURIComponent(location.hash.slice(1));const a=A.find(x=>x.id===hh);if(a){extra.notice_key=noticeKey(a);extra.sub=a.sub}}
- log(type,extra);
+ if(W.HYOON_PREVIEW)log(type,extra);
+ else if(typeof _origTrack==='function')_origTrack(type,extra);
 };
 
 /* ---------- 관리자 시안에서 고친 공고 반영 ---------- */
