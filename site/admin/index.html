@@ -2306,6 +2306,8 @@ async function load(payload={op:'read'}){
  const o=await api('/rest/v1/rpc/hy_model',{method:'POST',body:JSON.stringify(payload)})
  if(id!==seq||!S||view!=='model')return
  if(!o){root.textContent='시안에서는 운영 학습을 실행하지 않아요.';return}
+ o.history=await api('/rest/v1/rpc/hy_history_context',{method:'POST',body:'{}'}).catch(()=>null)
+ if(id!==seq||!S||view!=='model')return
  render(o)
  if(o.settings.pending)timer=setTimeout(()=>load(),12000)
  }catch{
@@ -2313,6 +2315,20 @@ async function load(payload={op:'read'}){
  root.innerHTML='<div class="card" role="alert">상태를 확인할 수 없어요. <button class="btn" id="retryModel">다시 확인</button></div>'
  $('retryModel').onclick=()=>load()
  }
+}
+function historyCard(rows){
+ if(!rows?.length)return '<div class="card">과거 열람 통계를 가져오지 못했어요. 상태 갱신을 눌러 주세요.</div>'
+ const cats=rows.filter(r=>r.kind==='category'),week=rows.filter(r=>r.kind==='weekday').sort((a,b)=>Number(a.label)-Number(b.label))
+ const sum=(data,k)=>data.reduce((v,x)=>v+Number(x[k]),0).toLocaleString('ko-KR')
+ return '<div class="card" id="modelHistory"><h3>과거 열람 통계 · 예측 입력</h3>'+
+ '<p>2026년 11월 1일~12월 11일 · 요일별 열람 <strong>'+sum(week,'views')+'건</strong> 중 분야별 집계에 포함된 열람 <strong>'+sum(cats,'views')+'건</strong></p>'+
+ '<p>분야별 열람 비중과 요일별 활동을 각각 상·중·하로 나눠 학습과 예측에 사용해요. 아래 수치는 과거 실측치예요. 학과별 학습 표본 수에는 더하지 않아요.</p>'+
+ '<details><summary>분야별 열람 비중 · '+cats.length+'개 분야</summary>'+
+ table('분야|열람|브라우저|비중|입력 등급',cats.map(r=>[esc(r.label),r.views,r.browsers,pct(r.rate),esc(r.band)]))+
+ '<p>제목이 한 분야에만 연결된 '+sum(cats,'recovered')+'건을 복원했어요. 분야를 알 수 없거나 해당 분야의 브라우저가 5개 미만인 기록은 분야별 비중에서 제외해요.</p></details>'+
+ '<details><summary>요일별 열람 패턴</summary>'+
+ table('요일|열람|하루 평균 브라우저|입력 등급',week.map(r=>['월화수목금토일'[Number(r.label)-1]+'요일',r.views,num(r.rate),esc(r.band)]))+
+ '<p>요일별로 하루에 같은 브라우저가 여러 번 열어도 활동량에는 한 번만 반영해요.</p></details></div>'
 }
 function render(o){
  const c=o.settings,v=o.versions||[],a=v.find(x=>x.id===c.active),last=v[0],s=o.stats,b=o.board||[],w=o.weights||{}
@@ -2328,6 +2344,7 @@ function render(o){
  '<p>한 학생이 같은 날 같은 공고를 여러 번 열어도 한 건으로 집계해요. 오늘 기록은 내일 학습에 포함돼요.</p>'+
  '<p>완료된 날짜 '+o.days+'일 / 최소 7일 · 일별 집단과 분야 조합 '+o.eligible+'개 / 최소 30개</p><progress max="30" value="'+Math.min(o.eligible,30)+'"></progress>'+
  '<p class="muted">하루에 같은 분야를 열어본 학생이 5명 이상인 집단만 사용해요. 과거 학습 표본 20개 이상, 분야 2개 이상, 최근 검증 표본 5개 이상이 필요해요.</p></div>'+
+ historyCard(o.history)+
  '<div class="card"><h3>홍보 대상 추천</h3><p>예측값은 실제와 다를 수 있어요. 표본은 날짜별 열람 인원의 합으로 같은 학생이 여러 날 포함될 수 있어요.</p>'+
  '<div class="mcontrols"><label>공고 선택<select id="mNotice"><option value="">분야로 조회</option>'+D.notices.map((n,i)=>'<option value="'+i+'">'+esc(n.title)+'</option>').join('')+'</select></label>'+
  '<label>분야<select id="mCat"><option value="">전체 분야</option>'+opts([...new Set([...D.notices.map(n=>n.subcategory||n.category),...b.map(g=>g.category)].filter(Boolean))].sort())+'</select></label>'+
@@ -2342,7 +2359,7 @@ function render(o){
  })):'아직 실행 기록이 없어요.')+
  '<details><summary>운영 모델 계수 보기</summary><p>릿지 회귀 계수는 모델이 각 항목에 부여한 가중치예요. 인과관계를 뜻하지 않아요.</p>'+
  (a?table('특징|계수',Object.entries(w).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).map(([k,z])=>[esc(k),num(z)])):'아직 승인된 모델이 없어요.')+'</details>'+
- '<details><summary>최근 작업 기록</summary>'+table('시각|작업|상세',(o.audit||[]).map(r=>[fmtTime(r.ts),esc(states[r.action]||({schedule:'일정 변경',rollback:'버전 복원',run:'수동 요청',withdrawal:'동의 철회'})[r.action]||r.action),esc(r.detail)]))+'</details></div>'
+ '<details><summary>최근 작업 기록</summary>'+table('시각|작업|상세',(o.audit||[]).map(r=>[fmtTime(r.ts),esc(states[r.action]||({schedule:'일정 변경',rollback:'버전 복원',run:'수동 요청',withdrawal:'동의 철회',history:'과거 열람 통계 반영'})[r.action]||r.action),esc(r.detail)]))+'</details></div>'
  const axis=$('mAxis'),group=$('mGroup'),cat=$('mCat'),notice=$('mNotice')
  function rank(){
  const gain=g=>g.recent!=null&&g.previous!=null?g.recent-g.previous:null

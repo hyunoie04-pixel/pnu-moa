@@ -15,6 +15,26 @@ insert into notices values('k','A');`)
 await db.exec(readFileSync(new URL('./hyoon-interest.sql',import.meta.url),'utf8').replace(/^select cron.*$/gm,'').replace("insert into runs(status) values('failed');","raise;"))
 const q=async sql=>(await db.query('select '+sql+' as data')).rows[0].data
 const read=()=>q('hy_model()')
+await db.exec(`create table events(visitor_id text,notice_title text,sub text,type text,created_at timestamptz);
+create table notices_archive(title text,subcategory text);
+alter table notices add column title text;
+insert into notices_archive values('legacy','A'),('ambiguous','X'),('ambiguous','Y');
+insert into events select i::text,'legacy',null,'notice','2026-11-02 09:00+09' from generate_series(1,6)i;
+insert into events select i::text,'small','B','notice','2026-11-02 09:00+09' from generate_series(1,4)i;
+insert into events select i::text,'ambiguous',null,'notice','2026-11-02 09:00+09' from generate_series(1,6)i;
+insert into events select i::text,'late','C','notice','2026-12-12 09:00+09' from generate_series(1,6)i;`)
+await db.exec(readFileSync(new URL('./hyoon-history.sql',import.meta.url),'utf8'))
+const h=await q('hy_history_context()')
+assert.equal(h.length,2)
+assert.equal(h.find(x=>x.kind==='category').recovered,6)
+assert.equal(h.find(x=>x.kind==='weekday').views,16)
+const feats=d=>"hy_forecast.features(date '"+d+"','dept','example','A')"
+assert.equal((await q(feats('2026-11-02'))).length,5)
+const fx=await q(feats('2026-12-14'))
+assert.equal(fx.length,7)
+assert.equal(fx[5],'과거 분야 열람 상')
+assert.equal(fx[6],'과거 요일 활동 상')
+assert.equal(await q("hy_forecast.score(jsonb_build_object('과거 분야 열람 상',9,'과거 요일 활동 상',3),"+feats('2026-12-14')+")"),12)
 await q('hy_forecast.train()')
 assert.equal((await read()).versions[0].status,'waiting')
 assert.equal(await q("hy_interest('view','k')"),false)
@@ -43,5 +63,6 @@ assert.equal((await read()).settings.active,null)
 await q('hy_forecast.cleanup()')
 await db.exec("create or replace function public.is_hyoon_admin() returns boolean language sql as 'select false'")
 await assert.rejects(read,/admin only/)
+await assert.rejects(q("hy_history_context()"),/admin only/)
 console.log('PASS')
 }catch(e){console.log(e.message,e.where,e.position,e.query?.slice(e.position-60,+e.position+60));process.exitCode=1}finally{await db.close()}
