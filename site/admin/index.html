@@ -769,6 +769,24 @@ body{background:#f5f7fb;color:#182946}
 .shell{display:block;padding:12px}.shell>nav{display:none;position:static}body.menuOpen .shell>nav{display:block}
 #toggleNav{display:block;background:#edf4ff;color:#195bdc;border:none;padding:9px;border-radius:8px}#who{display:none}
 .summaryRow{grid-template-columns:1fr 1fr;gap:10px}.dash{grid-template-columns:1fr}.summaryRow button,.shell .card{padding:14px}}
+</style><style>
+#v-model{min-width:0;overflow-wrap:anywhere}
+#v-model .card{margin-bottom:16px}
+#v-model .lead{border-top:4px solid #195bdc}
+#v-model strong,#v-model b{color:#195bdc}
+#v-model p{line-height:1.65;margin:10px 0;color:#43556f}
+#v-model progress{width:100%;accent-color:#195bdc}
+#v-model .tw{overflow:auto;max-height:440px}
+#v-model th,#v-model td{white-space:nowrap;padding:12px}
+#v-model summary{cursor:pointer;padding:14px 0;font-weight:bold}
+.mcontrols{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:14px 0}
+.mcontrols label{display:block;max-width:100%;min-width:0}
+.mcontrols select{display:block;width:100%;max-width:300px;margin:5px 0 0;height:42px}
+.mcounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.mcounts b{display:block;font-size:23px;margin-top:8px}
+.mbars{display:flex;align-items:end;gap:10px;overflow:auto;text-align:center;padding:12px 0}
+.mbars i{display:block;background:#296ce1;border-radius:5px 5px 0 0;margin:5px auto;width:26px}
+@media(max-width:800px){.mcounts{grid-template-columns:1fr 1fr}.mcontrols label{width:100%}}
 </style></head>
 <body>
 
@@ -2201,14 +2219,17 @@ function draw(){
 const nav=$('nav')
 TITLES.overview='대시보드'
 TITLES.history='학생별 기록'
+TITLES.model='관심도 예측 · 모델 관리'
+nav.insertAdjacentHTML('beforeend','<button type="button" role="tab" data-v="model" aria-selected="false"><span>관심도 예측</span></button>')
+$('v-system').insertAdjacentHTML('beforebegin','<section id="v-model" hidden></section>')
 $('vtitle').textContent='대시보드'
 nav.insertAdjacentHTML('beforeend','<button type="button" role="tab" data-v="history" aria-selected="false"><span>학생별 기록</span></button>')
 $('v-system').insertAdjacentHTML('beforebegin','<section id="v-history" hidden></section>')
 const groups=[
  ['운영',['overview','notices','review','promo','insta','feedback','members']],
- ['데이터 분석',['visits','history','students','daily','analytics','datalog']],
+ ['데이터 분석',['visits','model','history','students','daily','analytics','datalog']],
  ['시스템',['system']]]
-const icons={overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',notices:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4',review:'M3 12l6 6L21 5',promo:'M3 9l16-6v18L3 15z',feedback:'M3 4h18v13H9l-6 4z',members:'M8 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21a6 6 0 0 1 12 0M16 5q7 4 0 7m0 3q6 0 6 6',visits:'M4 20V9m7 11V3m7 17v-7',daily:'M3 5h18v16H3zM3 10h18M8 2v6m8-6v6',analytics:'M2 18l7-9 5 4 8-10',history:'M12 12a5 5 0 1 0 0-10 5 5 0 1 0 0 10M3 22a9 8 0 0 1 18 0',system:'M3 7h18M3 17h18M8 3v8m8 2v8'}
+const icons={model:'M3 19h18M3 15l6-6 4 4 8-9M15 4h6v6',overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',notices:'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4',review:'M3 12l6 6L21 5',promo:'M3 9l16-6v18L3 15z',feedback:'M3 4h18v13H9l-6 4z',members:'M8 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M2 21a6 6 0 0 1 12 0M16 5q7 4 0 7m0 3q6 0 6 6',visits:'M4 20V9m7 11V3m7 17v-7',daily:'M3 5h18v16H3zM3 10h18M8 2v6m8-6v6',analytics:'M2 18l7-9 5 4 8-10',history:'M12 12a5 5 0 1 0 0-10 5 5 0 1 0 0 10M3 22a9 8 0 0 1 18 0',system:'M3 7h18M3 17h18M8 3v8m8 2v8'}
 for(const [label,keys] of groups){
  nav.insertAdjacentHTML('beforeend','<small>'+label+'</small>')
  for(const k of keys){
@@ -2226,7 +2247,7 @@ window.dashboard=()=>{
  const pts=rows.map((r,i)=>[32+500*i/Math.max(rows.length-1,1),172-(+r.visitors||0)*145/mx])
  const graph=rows.length?'<svg class="chart" viewBox="0 0 560 205" role="img" aria-label="최근 일별 방문 브라우저"><defs><linearGradient id="area" x2="0" y2="1"><stop stop-color="#d2e5ff"/><stop offset="1" stop-color="#fafcff"/></linearGradient></defs>'+[0,1,2].map(i=>'<path stroke="#e1e9f4" d="M32 '+(27+i*72.5)+'h500"/><text y="'+(31+i*72.5)+'" x="0">'+Math.round(mx*(1-i/2))+'</text>').join('')+'<path d="M32 172 L'+pts.join(' ')+' L'+pts.at(-1)[0]+' 172Z" fill="url(#area)"/><polyline fill="none" stroke="#195bdc" stroke-width="3" points="'+pts.join(' ')+'"/>'+pts.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="4" stroke-width="2" stroke="#195bdc" fill="white"><title>'+esc(rows[i].d)+' · '+(+rows[i].visitors||0)+'</title></circle>'+(i%3?'':'<text x="'+(x-12)+'" y="195">'+esc(String(rows[i].d).slice(-5))+'</text>')).join('')+'</svg>':'방문 데이터가 없습니다.'
  const due=D.notices.filter(n=>n.end_date>=todayKST()&&n.end_date<=relDateKST(3)).sort((a,b)=>a.end_date.localeCompare(b.end_date))
- $('v-overview').insertAdjacentHTML('afterbegin','<div class="summaryRow">'+[['공고 관리',D.notices.length,'notices'],['3일 내 마감',due.length,'notices'],['오늘 방문',st.today,'visits'],['새 의견',st.feedback.new,'feedback']].map(([l,v,k])=>'<button data-jump="'+k+'">'+l+'<b>'+esc(v)+' <small>건</small></b></button>').join('')+'</div><div class="dash"><div class="card"><h3>방문자 추이</h3><p class="muted">최근 '+rows.length+'일 · 브라우저 기준</p>'+graph+'</div><div class="card"><h3>바로가기</h3>'+[['history','학생별 기록'],['analytics','공고별 열람'],['students','학생 분포'],['review','확인 필요 공고'],['members','회원·팀 관리']].map(([k,n])=>'<button class="goDash" data-jump="'+k+'">'+n+'<span>›</span></button>').join('')+'</div></div><div class="card due"><h3>마감이 가까운 공고</h3>'+(due.slice(0,5).map(n=>'<button class="goDash" data-jump="notices">'+esc(n.title)+'<span>'+esc(n.end_date)+'</span></button>').join('')||'3일 내 마감 공고가 없습니다.')+'</div>')
+ $('v-overview').insertAdjacentHTML('afterbegin','<div class="summaryRow">'+[['공고 관리',D.notices.length,'notices'],['3일 내 마감',due.length,'notices'],['오늘 방문',st.today,'visits'],['새 의견',st.feedback.new,'feedback']].map(([l,v,k])=>'<button data-jump="'+k+'">'+l+'<b>'+esc(v)+' <small>건</small></b></button>').join('')+'</div><div class="dash"><div class="card"><h3>방문자 추이</h3><p class="muted">최근 '+rows.length+'일 · 브라우저 기준</p>'+graph+'</div><div class="card"><h3>바로가기</h3>'+[['model','관심도 예측'],['history','학생별 기록'],['analytics','공고별 열람'],['students','학생 분포'],['review','확인 필요 공고'],['members','회원·팀 관리']].map(([k,n])=>'<button class="goDash" data-jump="'+k+'">'+n+'<span>›</span></button>').join('')+'</div></div><div class="card due"><h3>마감이 가까운 공고</h3>'+(due.slice(0,5).map(n=>'<button class="goDash" data-jump="notices">'+esc(n.title)+'<span>'+esc(n.end_date)+'</span></button>').join('')||'3일 내 마감 공고가 없습니다.')+'</div>')
 }
 if(D.stats && !$('v-overview').querySelector('.summaryRow'))window.dashboard()
 let gen=0
@@ -2262,6 +2283,95 @@ nav.addEventListener('click',e=>{
 $('refresh').addEventListener('click',()=>{if(view==='history')history()})
 $('logout').addEventListener('click',()=>{gen++;$('v-history').replaceChildren()})
 $('toggleNav').onclick=()=>document.body.classList.toggle('menuOpen')
+})()
+
+</script><script>
+(()=>{
+const root=$('v-model')
+const states={waiting:'표본 부족',approved:'승인',held:'교체 보류',failed:'학습 실패',retired:'동의 철회로 폐기'}
+const axes={dept:'학과',college:'단과대',grade:'학년'}
+const num=x=>x==null?'—':Number(x).toFixed(2)
+const pct=x=>x==null?'—':num(x)+'%'
+const opts=arr=>arr.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')
+const table=(head,rows)=>'<div class="tw"><table><thead><tr>'+head.split('|').map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+let seq=0,timer
+function reset(){seq++;clearTimeout(timer);root.replaceChildren()}
+function stop(){clearTimeout(timer)}
+async function load(payload={op:'read'}){
+ if(view!=='model'||!S)return
+ stop()
+ const id=++seq
+ root.innerHTML='<div class="card" role="status">모델 상태를 확인하고 있어요…</div>'
+ try{
+ const o=await api('/rest/v1/rpc/hy_model',{method:'POST',body:JSON.stringify(payload)})
+ if(id!==seq||!S||view!=='model')return
+ if(!o){root.textContent='시안에서는 운영 학습을 실행하지 않아요.';return}
+ render(o)
+ if(o.settings.pending)timer=setTimeout(()=>load(),12000)
+ }catch{
+ if(id!==seq)return
+ root.innerHTML='<div class="card" role="alert">상태를 확인할 수 없어요. <button class="btn" id="retryModel">다시 확인</button></div>'
+ $('retryModel').onclick=()=>load()
+ }
+}
+function render(o){
+ const c=o.settings,v=o.versions||[],a=v.find(x=>x.id===c.active),last=v[0],s=o.stats,b=o.board||[],w=o.weights||{}
+ const title=c.pending?'학습 예약됨':last?states[last.status]:'첫 학습 대기'
+ const trend=v.filter(x=>x.metrics).slice(0,12).reverse()
+ const max=Math.max(...trend.map(x=>x.metrics.mae),1)
+ root.innerHTML='<div class="card lead"><h3>공고 관심도 예측</h3><p>공고를 열람한 학생 중 같은 날 해당 공고를 저장하거나 원문으로 이동한 비율을 예측해요. 같은 분야의 공고에는 같은 값이 적용돼요.</p><strong>'+esc(title)+'</strong> · '+(last?'최근 실행 '+fmtTime(last.ts):'아직 실행 기록이 없어요')+
+ (last?.status==='held'?'<p>검증 오차가 단순 평균 또는 운영 모델보다 작지 않아 교체를 보류했어요.</p>':'')+
+ (last?.status==='failed'?'<p>작업 기록에서 오류 코드를 확인한 후 다시 실행해 주세요.</p>':'')+
+ '<div class="mcontrols"><button class="btn" id="runM" '+(c.pending?'disabled':'')+'>지금 학습 요청</button><button class="btn ghost" id="reloadM">상태 갱신</button></div></div>'+
+ '<div class="mcounts">'+[['운영 모델',a?'v'+a.id:'대기'],['오늘 기록',s.today],['학습 가능 표본',o.eligible],['운영 MAE',a?num(a.metrics.mae)+'%p':'—']].map(([k,x])=>'<div class="card">'+k+'<b>'+esc(x)+'</b></div>').join('')+'</div>'+
+ '<div class="card"><h3>수집과 학습 준비</h3><p>최근 30일 기록 '+s.records+'건 · 소속 또는 학년 누락 '+s.missing+'건 · 열람 미확인 '+s.unseen+'건 · 5명 미만 제외 '+o.excluded+'개 집단</p>'+
+ '<p>한 학생이 같은 날 같은 공고를 여러 번 열어도 한 건으로 집계해요. 오늘 기록은 내일 학습에 포함돼요.</p>'+
+ '<p>완료된 날짜 '+o.days+'일 / 최소 7일 · 일별 집단과 분야 조합 '+o.eligible+'개 / 최소 30개</p><progress max="30" value="'+Math.min(o.eligible,30)+'"></progress>'+
+ '<p class="muted">하루에 같은 분야를 열어본 학생이 5명 이상인 집단만 사용해요. 과거 학습 표본 20개 이상, 분야 2개 이상, 최근 검증 표본 5개 이상이 필요해요.</p></div>'+
+ '<div class="card"><h3>홍보 대상 추천</h3><p>예측값은 실제와 다를 수 있어요. 표본은 날짜별 열람 인원의 합으로 같은 학생이 여러 날 포함될 수 있어요.</p>'+
+ '<div class="mcontrols"><label>공고 선택<select id="mNotice"><option value="">분야로 조회</option>'+D.notices.map((n,i)=>'<option value="'+i+'">'+esc(n.title)+'</option>').join('')+'</select></label>'+
+ '<label>분야<select id="mCat"><option value="">전체 분야</option>'+opts([...new Set([...D.notices.map(n=>n.subcategory||n.category),...b.map(g=>g.category)].filter(Boolean))].sort())+'</select></label>'+
+ '<label>구분<select id="mAxis"><option value="dept">학과</option><option value="college">단과대</option><option value="grade">학년</option></select></label>'+
+ '<label>대상<select id="mGroup"></select></label><label>정렬<select id="mSort"><option value="forecast">예상 관심도</option><option value="gain">최근 7일 상승폭</option></select></label></div><div id="mRanks" aria-live="polite"></div></div>'+
+ '<div class="card"><h3>자동 재학습</h3><div class="mcontrols"><label><input type="checkbox" id="mAuto" '+(c.auto?'checked':'')+'> 자동 학습</label><label>간격<select id="mEvery">'+opts([1,3,7])+'</select>일마다</label><label>한국 시간<select id="mHour">'+opts(Array.from({length:24},(_,i)=>i))+'</select>시</label><button id="mApply" class="btn">설정 저장</button></div><p id="mNext"></p><p class="muted">수동 요청은 보통 1분 내에 시작돼요. 자동 학습을 꺼도 이미 접수된 요청은 실행돼요.</p></div>'+
+ '<div class="card"><h3>모델 버전과 검증 결과</h3><p>최근 약 20% 날짜를 검증에 사용해요. MAE와 RMSE는 낮을수록 좋아요. 단순 평균과 운영 모델보다 MAE가 낮아야 승인돼요.</p>'+
+ (trend.length?'<h4>최근 평균 절대 오차 추이 (%p)</h4><div class="mbars">'+trend.map(x=>'<div>'+num(x.metrics.mae)+'<i style="height:'+Math.max(2,80*x.metrics.mae/max)+'px"></i>v'+x.id+'</div>').join('')+'</div>':'')+
+ (v.length?table('버전|실행|상태|자료 기간|표본|MAE|RMSE|R²|기준 MAE|기존 MAE|예측 평균|실제 평균|관리',v.map(x=>{
+ const m=x.metrics||{}
+ return ['v'+x.id,fmtTime(x.ts),x.id===c.active?'운영 중':states[x.status],x.start_day?esc(x.start_day+' ~ '+x.end_day):'—',x.samples,num(m.mae),num(m.rmse),num(m.r2),num(m.baseline),num(m.prior),pct(m.predicted),pct(m.actual),x.status==='approved'&&x.id!==c.active?'<button class="btn ghost" data-restore="'+x.id+'">복원</button>':'—']
+ })):'아직 실행 기록이 없어요.')+
+ '<details><summary>운영 모델 계수 보기</summary><p>릿지 회귀 계수는 모델이 각 항목에 부여한 가중치예요. 인과관계를 뜻하지 않아요.</p>'+
+ (a?table('특징|계수',Object.entries(w).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).map(([k,z])=>[esc(k),num(z)])):'아직 승인된 모델이 없어요.')+'</details>'+
+ '<details><summary>최근 작업 기록</summary>'+table('시각|작업|상세',(o.audit||[]).map(r=>[fmtTime(r.ts),esc(states[r.action]||({schedule:'일정 변경',rollback:'버전 복원',run:'수동 요청',withdrawal:'동의 철회'})[r.action]||r.action),esc(r.detail)]))+'</details></div>'
+ const axis=$('mAxis'),group=$('mGroup'),cat=$('mCat'),notice=$('mNotice')
+ function rank(){
+ const gain=g=>g.recent!=null&&g.previous!=null?g.recent-g.previous:null
+ const key=$('mSort').value==='gain'?gain:g=>g.forecast
+ const rows=b.filter(g=>g.axis===axis.value&&(!group.value||g.label===group.value)&&(!cat.value||g.category===cat.value)).sort((x,y)=>(key(y)??-200)-(key(x)??-200))
+ $('mRanks').innerHTML=(rows.some(x=>x.forecast!=null)?'':'<p>아직 이 조건에서 예측할 수 없어요. 표본이 충분하고 검증을 통과한 조합만 표시해요.</p>')+
+ (rows.length?table('대상|분야|예상 관심도|최근 7일 실측|직전 7일 대비|표본|신뢰도 참고',rows.map(g=>[esc(g.label),esc(g.category),pct(g.forecast),pct(g.recent),gain(g)==null?'—':num(gain(g))+'%p',g.samples+'명·일',g.days<7?'표본 부족':g.days+'일 관측'])):'')
+ }
+ axis.onchange=()=>{group.innerHTML='<option value="">전체</option>'+opts([...new Set(b.filter(g=>g.axis===axis.value).map(g=>g.label))].sort());rank()}
+ axis.onchange()
+ group.onchange=$('mSort').onchange=rank
+ notice.onchange=()=>{const n=D.notices[notice.value];cat.value=n?.subcategory||n?.category||'';rank()}
+ cat.onchange=()=>{notice.value='';rank()}
+ $('mEvery').value=c.every_days;$('mHour').value=c.hour_kst
+ $('mNext').textContent=c.auto?'다음 자동 실행 기준일 '+(c.due||'오늘')+' · '+c.hour_kst+'시 (한국 시간)':'자동 학습 꺼짐'
+ $('mApply').onclick=()=>{
+ const automatic=$('mAuto').checked,period_days=+$('mEvery').value,kst=+$('mHour').value
+ if(confirm(automatic?period_days+'일마다 한국 시간 '+kst+'시에 학습하도록 저장할까요?':'자동 재학습을 끌까요?'))load({op:'schedule',automatic,period_days,kst})
+ }
+ $('runM').onclick=()=>{if(confirm('재학습을 요청할까요? 검증 기준을 통과하면 자동으로 운영 모델이 교체됩니다.'))load({op:'run'})}
+ $('reloadM').onclick=()=>load()
+ root.querySelectorAll('[data-restore]').forEach(el=>el.onclick=()=>{
+ const ver=+el.dataset.restore,t=v.find(x=>x.id===ver)
+ if(confirm('현재 '+(a?'v'+a.id+' (MAE '+num(a.metrics.mae)+')':'모델 없음')+' → v'+ver+' (MAE '+num(t.metrics.mae)+')로 복원할까요? 검증 기간은 다를 수 있어요.'))load({op:'rollback',ver})
+ })
+}
+$('nav').addEventListener('click',e=>{if(e.target.closest('button')?.dataset.v==='model'){load();$('days').hidden=true;document.querySelector('label[for=days]').hidden=true}else reset()})
+$('refresh').addEventListener('click',()=>{if(view==='model')load()})
+$('logout').addEventListener('click',reset)
 })()
 
 </script></body>

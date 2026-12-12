@@ -22,6 +22,7 @@
   "hyoon-server.js",
   "academic.js",
   "garden.js",
-  "sharing.js"
+  "sharing.js",
+  "interest.js"
  ]
 }
