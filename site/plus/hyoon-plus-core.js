@@ -181,6 +181,7 @@ function flushLog(reason){
  }catch{}
 }
 function log(type,extra){
+ if(!W.HYOON_PREVIEW)return;
  try{
   if(typeof statsOff==='function'&&statsOff())return;
   if(typeof ids==='function')ids();
@@ -204,7 +205,7 @@ const _origTrack=W.track;
 W.track=function(type,extra){
  extra=Object.assign({},extra||{});
  /* 공고 열람·원문 이동에는 제목 대신 바뀌지 않는 공고 키를 붙인다 (원문 클릭률 = outbound ÷ notice) */
- if(type==='notice'||(type==='outbound'&&extra.tab==='detail')){const hh=decodeURIComponent(location.hash.slice(1));const a=A.find(x=>x.id===hh);if(a){extra.notice_key=noticeKey(a);extra.sub=a.sub}}
+ if(type==='notice'||(type==='outbound'&&extra.tab==='detail')){const hh=routeHash();const a=A.find(x=>x.id===hh);if(a){extra.notice_key=noticeKey(a);extra.sub=a.sub}}
  if(W.HYOON_PREVIEW)log(type,extra);
  else if(typeof _origTrack==='function')_origTrack(type,extra);
 };
@@ -333,7 +334,7 @@ function openOnboarding(then,editMode){
  const p=(typeof profile!=='undefined'&&profile)||{};
  const st={course:u.course||p.course||'학부',college:u.college||p.college||'',dept:u.dept||p.dept||'',grade:u.grade||p.grade||'',
   nickname:u.nickname||'',jobs:(u.jobs||[]).slice(),subs:(u.subs&&u.subs.length?u.subs:(p.subs||[])).slice(),consent:Object.assign({},u.consent)};
- let step=editMode?1:0;
+ let step=0;
  const steps=['소속','희망 직무','관심 분야','동의'];
  const d=modal('<div id="hp-ob"></div>',{wide:true,onClose(){if(!HPDB.me()||!HPDB.me().onboarded){/* 동의 전 이탈: 가입 미완료로 둔다 */}}});
  const box=d.querySelector('#hp-ob');
@@ -375,7 +376,7 @@ function openOnboarding(then,editMode){
     ${HP.flags.consentKinds.includes('notify')?`<label><input type="checkbox" data-c="notify"${st.consent.notify?' checked':''}><span><em class="opt">선택</em> 마감 알림 메일 받기 <small>내 일정에 담은 공고의 마감 전 알림 (시안에서는 발송 안 함)</small></span></label>`:''}
    </div><p class="hp-err" id="ob-err" role="alert"></p>`;
   const last=step===3||editMode&&step===2;
-  box.innerHTML=head+body+`<div class="hp-actions">${step>(editMode?1:0)?'<button type="button" class="btn-outline" id="ob-prev">이전</button>':'<span></span>'}<button type="button" class="btn-fill" id="ob-next">${last?(editMode?'저장':'가입 완료'):'다음'}</button></div>`;
+  box.innerHTML=head+body+`<div class="hp-actions">${step>0?'<button type="button" class="btn-outline" id="ob-prev">이전</button>':'<span></span>'}<button type="button" class="btn-fill" id="ob-next">${last?(editMode?'저장':'가입 완료'):'다음'}</button></div>`;
   bind();
  }
  function bind(){
@@ -521,6 +522,8 @@ W.renderMine=function(){
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hp-login]');if(b){e.preventDefault();openLogin()}});
 
+// Only the local preview has a separate event buffer. Production uses template.html.
+if(W.HYOON_PREVIEW){
 /* ---------- 노출(impression) 기록: 목록에서 실제로 화면에 보인 공고 ---------- */
 const seen=new Set();
 const io='IntersectionObserver' in W?new IntersectionObserver(ents=>{
@@ -541,25 +544,26 @@ setInterval(flushImp,15000);addEventListener('pagehide',flushImp);
 function watchCards(){if(!io)return;document.querySelectorAll('.card-item').forEach(li=>{if(!li.dataset.hpw){li.dataset.hpw='1';io.observe(li)}})}
 new MutationObserver(()=>{clearTimeout(watchCards.t);watchCards.t=setTimeout(watchCards,200)}).observe(document.getElementById('main-content'),{childList:true,subtree:true});
 
-/* 목록 클릭 위치, 저장·공유, 상세 체류 시간, 검색 결과 0건 */
+/* 목록 클릭 위치, 저장·공유, 상세 체류 시간, 상세 보기 */
 document.addEventListener('click',e=>{
  const c=e.target.closest('a.card');
  if(c){const li=c.closest('.card-item');const id=(c.getAttribute('href')||'').slice(1);const n=A.find(x=>x.id===id);if(n&&li){const rail=li.closest('.rail-band,section');log('list_click',{notice_key:noticeKey(n),list:rail&&rail.id?rail.id:'other',pos:[...li.parentElement.children].indexOf(li)+1,sub:n.sub})}}
 },true);
+}
 const _toggleBookmark=W.toggleBookmark;
 W.toggleBookmark=function(id,el){const was=isSaved(id);const r=_toggleBookmark(id,el);const n=A.find(x=>x.id===id);log(was?'unsave':'save',{notice_key:n?noticeKey(n):id,sub:n?n.sub:null});HP.emit('saved');return r};
+if(W.HYOON_PREVIEW){
 const _share=W.shareNotice;
 W.shareNotice=function(a,btn){log('share',{notice_key:noticeKey(a),sub:a.sub,method:navigator.share&&matchMedia('(pointer:coarse)').matches?'native':'copy'});return _share(a,btn)};
 let dwell=null;
 function endDwell(){if(dwell){const s=Math.round((Date.now()-dwell.t)/1000);if(s>=2)log('dwell',{notice_key:dwell.k,active_s:Math.min(s,3600),sub:dwell.sub});dwell=null}}
-addEventListener('hashchange',()=>{endDwell();const hh=decodeURIComponent(location.hash.slice(1));const a=A.find(x=>x.id===hh);if(a)dwell={k:noticeKey(a),t:Date.now(),sub:a.sub}});
+addEventListener('hashchange',()=>{endDwell();const hh=routeHash();const a=A.find(x=>x.id===hh);if(a)dwell={k:noticeKey(a),t:Date.now(),sub:a.sub}});
 addEventListener('pagehide',endDwell);
-const _renderAll=W.renderAll;let zeroQ='';
-W.renderAll=function(){_renderAll();const q=(document.getElementById('q')||{}).value||'';const empty=!document.querySelector('#all-grid .card-item');if(q.trim().length>=2&&empty&&q!==zeroQ){zeroQ=q;clearTimeout(W.renderAll.t);W.renderAll.t=setTimeout(()=>log('search_zero',{keyword:q.trim().slice(0,80)}),900)}};
+}
 
 /* ---------- 라우팅: 팀원 모집 · 마이 ---------- */
 function routePlus(){
- const hh=decodeURIComponent(location.hash.slice(1));
+ const hh=routeHash();
  const me=document.getElementById('tab-me');if(me)me.hidden=hh!=='me';
  if(hh==='teams'){document.getElementById('page-title').textContent='팀원 모집';HP.emit('route','teams')}
  if(hh==='me'){document.getElementById('page-title').textContent='마이페이지';HP.emit('route','me')}

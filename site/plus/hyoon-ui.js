@@ -61,7 +61,7 @@ function openMore(){
  const ttl=d.querySelector('h2');ttl.tabIndex=-1;ttl.style.outline='none';ttl.focus();
 }
 function curTab(){
- const hh=decodeURIComponent(location.hash.slice(1));
+ const hh=routeHash();
  if(!hh)return 'mine';
  if(typeof TABS!=='undefined'&&TABS.includes(hh))return hh;
  if(typeof A!=='undefined'&&A.some(a=>a.id===hh))return 'detail';
@@ -108,7 +108,7 @@ HP.on&&HP.on('route',syncNav);
 /* 탭을 바꾸면 새 탭의 맨 위에서 시작 (공고 상세에서 목록으로 돌아올 때는 보던 자리 유지) */
 (function(){
  const W=window;
- const tabOf=()=>{const h=decodeURIComponent(location.hash.slice(1));return h===''?'mine':h};
+ const tabOf=()=>{const h=routeHash();return h===''?'mine':h};
  const isTab=h=>typeof TABS!=='undefined'&&TABS.includes(h);
  let prev=tabOf();
  W.addEventListener('hashchange',()=>{const cur=tabOf();

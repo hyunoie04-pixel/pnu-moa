@@ -30,12 +30,17 @@ jobs:
       - name: Checkout repository
         # 2026-11-08 기준 최신 메이저 버전
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         # 2026-11-08 기준 최신 메이저 버전
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+
+      - name: Verify template and offline build
+        run: python -m unittest discover -s site
 
       - name: Build site with live Google Sheet snapshot
         # 시트 읽기가 실패하거나 행 수가 비정상(0건 또는 이전 대비 50% 미만)이면 여기서 실패하며,
@@ -45,6 +50,7 @@ jobs:
       - name: Prepare _site directory for Pages artifact
         run: |
           mkdir -p _site/admin
+          cp site/pretendard.woff2 site/Pretendard-OFL.txt _site/
           cp site/index.html _site/index.html
           cp site/about.html _site/about.html
           cp site/terms.html _site/terms.html

@@ -4,7 +4,9 @@
   "hyoon-ui.css",
   "hyoon-bench.css",
   "hyoon-detail.css",
-  "hyoon-emph.css"
+  "hyoon-emph.css",
+  "garden.css",
+  "forms.css"
  ],
  "js": [
   "hyoon-config.js",
@@ -17,6 +19,8 @@
   "hyoon-ui.js",
   "hyoon-bench.js",
   "hyoon-auth.js",
-  "hyoon-server.js"
+  "hyoon-server.js",
+  "academic.js",
+  "garden.js"
  ]
 }

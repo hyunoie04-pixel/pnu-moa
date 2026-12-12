@@ -1,5 +1,5 @@
 /* =====================================================================
-   효온 플러스 (로컬 시안) · 공모전 팀원 모집
+   효온 플러스 (로컬 시안) · 공모전 팀 찾기
    두 방향으로 팀을 꾸린다.
    1) 팀원 모집글 → 지원자가 지원 → 팀장이 수락
    2) 팀장이 직접 모으기 → "팀 구해요"로 등록한 사람에게 초대 / 초대 링크로 바로 합류
@@ -19,7 +19,7 @@ const SV=()=>!!(HP.srv&&HP.srv.enabled);              // 서버 저장 모드(�
 const srvFail=(res)=>{HP.toast((res&&res.err)||'처리하지 못했어요');return false};
 function ensureTables(){const r=raw();['seekers','invites'].forEach(k=>{if(!Array.isArray(r[k]))r[k]=[]})}
 
-function teamOpen(t){if(t.status!=='open')return false;const dl=t.deadline||t.notice_end;return !dl||dl>=todayKST()}
+function teamOpen(t){if(t.status!=='open'||!openRoles(t).length)return false;const dl=t.deadline||t.notice_end;return !dl||dl>=todayKST()}
 function filled(t){return t.roles.reduce((s,r)=>s+(r.filled||0),0)}
 function need(t){return t.roles.reduce((s,r)=>s+(+r.need||0),0)}
 function leaderOf(t){return DB.user(t.leader)||{nickname:'알 수 없음'}}
@@ -81,7 +81,7 @@ let view='teams',flt={q:'',only:'open',role:''};
 function posterOf(n,saved){return (n&&n.posters&&n.posters[0])||saved||''}
 function posterTile(n,saved,title,cls){
  const u=posterOf(n,saved);
- return `<span class="hp-tposter${cls?' '+cls:''}" aria-hidden="true">${u?`<img src="${h(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<em>${h((n&&n.sub)||'공모전')}</em></span>`;
+ return `<span class="hp-tposter${cls?' '+cls:''}" aria-hidden="true">${u?`<img src="${h(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fallback>`:''}<em>${h((n&&n.sub)||'공모전')}</em></span>`;
 }
 function teamCard(t){
  const L=leaderOf(t),n=HP.findNotice(t.notice_id),open=teamOpen(t),me=DB.me();
@@ -90,12 +90,12 @@ function teamCard(t){
  const pend=mine?DB.list('apps',a=>a.team_id===t.id&&a.status==='pending').length:0;
  return `<li class="hp-team-card has-poster${open?'':' closed'}"><button type="button" class="hp-team-hit" data-team="${h(t.id)}">
   ${posterTile(n,t.poster)}<span class="hp-team-body">
-  <div class="hp-team-top"><span class="hp-badge ${open?'ok':''}">${open?'모집 중':'모집 마감'}</span>${t.demo?'<span class="hp-badge">예시</span>':''}${mine?'<span class="hp-badge job">내 팀</span>':''}${pend?`<span class="hp-badge win">새 지원 ${pend}</span>`:''}${inv?'<span class="hp-badge win">초대 받음</span>':''}${app?`<span class="hp-badge">${app.status==='accepted'?'합류함':app.status==='pending'?'지원함':app.status==='rejected'?'거절됨':app.status==='removed'?'팀에서 나옴':'지원 취소'}</span>`:''}<span class="hp-team-d">${t.deadline?HP.ddayText(t.deadline):''}</span></div>
+  <div class="hp-team-top"><span class="hp-badge ${open?'ok':''}">${open?'모집 중':'모집 마감'}</span>${t.demo?'<span class="hp-badge">예시</span>':''}${mine?'<span class="hp-badge job">내 팀</span>':''}${pend?`<span class="hp-badge win">새 지원 ${pend}</span>`:''}${inv?'<span class="hp-badge win">초대 받음</span>':''}${app?`<span class="hp-badge">${app.status==='accepted'?'합류함':app.status==='pending'?'지원함':app.status==='rejected'?'거절됨':app.status==='removed'?'팀에서 나옴':'지원 취소'}</span>`:''}<span class="hp-team-d">${t.deadline?HP.ddayText(t.deadline)+' · '+HP.fmtDate(t.deadline):''}</span></div>
   <p class="hp-team-contest">${h(n?n.title:t.notice_title)}</p>
   <h4>${h(t.title)}</h4>
-  <p class="hp-team-roles">${t.roles.map(r=>`<span class="${(r.filled||0)>=r.need?'full':''}">${h(r.name)} ${r.filled||0}/${r.need}</span>`).join('')}</p>
-  <p class="hp-team-meta">${h(t.mode)} · ${leaderSeen(t)?'팀장 '+h(L.nickname)+(L.dept?' ('+h(L.dept)+')':''):'팀장 정보는 합류하면 공개'}</p>
- </span></button></li>`;
+  <p class="hp-team-roles">${t.roles.map(r=>`<span class="${(r.filled||0)>=r.need?'full':''}">${h(r.name)} ${r.need>(r.filled||0)?(r.need-(r.filled||0))+'명 모집':'마감'}</span>`).join('')}</p>
+  <p class="hp-team-meta">${h(t.mode)} · ${leaderSeen(t)?'팀장 '+h(L.nickname)+(L.dept?' ('+h(L.dept)+')':''):'합류 후 팀장 정보 공개'}</p>
+ <span class="team-link">${mine?'내 팀 관리':inv?'초대 확인':app&&app.status!=='withdrawn'?'지원 내역 보기':open?'상세 보기 및 지원':'상세 보기'} ›</span></span></button></li>`;
 }
 function seekerCard(s){
  const u=DB.user(s.uid)||{},me=DB.me(),mine=me&&s.uid===me.id,n=s.notice_id?HP.findNotice(s.notice_id):null;
@@ -118,7 +118,7 @@ function renderTeams(){
  seed();
  const me=DB.me();
  if(SV()&&!HP.srv.live()){
-  sec.innerHTML=`<div class="wrap hp-page"><div class="page-head"><div><h2>공모전 팀원 모집</h2><p>효온에 올라온 공모전으로 부산대 학생끼리 팀을 꾸려요. 팀 글은 로그인한 학생에게만 보여요.</p></div></div>
+  sec.innerHTML=`<div class="wrap hp-page"><div class="page-head"><div><h2>공모전 팀 찾기</h2><p>효온에 올라온 공모전으로 부산대 학생끼리 팀을 꾸려요. 팀 글은 로그인한 학생에게만 보여요.</p></div></div>
    <div class="empty"><p>로그인하면 모집 중인 팀과 팀을 찾는 사람을 볼 수 있어요.</p><button type="button" class="btn-fill" id="tm-login">로그인하고 보기</button></div></div>`;
   sec.querySelector('#tm-login').onclick=()=>HP.requireLogin('팀원 모집은 로그인 후 볼 수 있어요',()=>renderTeams());
   return;
@@ -137,30 +137,49 @@ function renderTeams(){
  const teamCount={};all.filter(teamOpen).forEach(t=>{teamCount[t.notice_id]=(teamCount[t.notice_id]||0)+1});
  const lonely=contests.slice().sort(cmpEnd);   /* 팀을 만들 수 있는 모든 공모전(팀이 이미 있어도 함께 만들 수 있다) */
  sec.innerHTML=`<div class="wrap hp-page">
-  <div class="page-head"><div><h2>공모전 팀원 모집</h2><p>효온에 올라온 공모전으로 부산대 학생끼리 팀을 꾸려요. 모집글을 올려 지원을 받거나, 팀을 찾는 사람에게 직접 초대를 보낼 수 있어요.</p></div>
-   <div class="hp-row-btns"><button type="button" class="btn-fill" id="tm-new">팀원 모집하기</button><button type="button" class="btn-outline" id="sk-new">${mySeek?'내 팀 구해요 수정':'팀 구해요 등록'}</button></div></div>
+  <div class="page-head"><div><h2>공모전 팀 찾기</h2><p>마음에 드는 팀에 지원하거나 직접 팀을 만들어 보세요.</p></div>
+   <div class="hp-row-btns"><button type="button" class="btn-fill" id="tm-new">＋ 팀 만들기</button><button type="button" class="btn-outline" id="sk-new">${mySeek?'내 소개 수정':'내 소개 등록'}</button></div></div>
   ${myInv.length?`<div class="hp-suggest"><b>받은 초대 ${myInv.length}건</b> ${myInv.map(x=>{const t=DB.list('teams',y=>y.id===x.team_id)[0];return t?`<button type="button" class="hp-link" data-team="${h(t.id)}">${h(t.title.slice(0,24))} (${h(x.role)})</button>`:''}).join(' ')}</div>`:''}
-  <div class="chips hp-seg" role="tablist" aria-label="보기">
-   <button type="button" class="chip" role="tab" data-view="teams" aria-pressed="${view==='teams'}" aria-selected="${view==='teams'}">팀원 구하는 팀 <b>${all.filter(teamOpen).length}</b></button>
+  <div class="chips hp-seg" role="tablist"  aria-label="보기">
+   <button type="button" class="chip" role="tab" data-view="teams" aria-pressed="${view==='teams'}" aria-selected="${view==='teams'}">팀 모집 <b>${all.filter(teamOpen).length}</b></button>
    <button type="button" class="chip" role="tab" data-view="seekers" aria-pressed="${view==='seekers'}" aria-selected="${view==='seekers'}">팀 찾는 사람 <b>${seekers.length}</b></button>
   </div>
+  <div class="team-utilities"><button type="button" id="go-my-teams">내 팀과 지원 내역 ›</button><button type="button" id="clear-teams" ${!flt.q&&!flt.role&&flt.only==='open'?'hidden':''}>검색·필터 초기화</button></div>
   <div class="tools"><div class="grow"><label for="tm-q">검색</label><input id="tm-q" type="search" value="${h(flt.q)}" placeholder="${view==='teams'?'공모전명, 팀 소개':'공모전명, 소개, 닉네임'}"></div>
    <div><label for="tm-role">${view==='teams'?'구하는 역할':'할 수 있는 역할'}</label><select id="tm-role"><option value="">전체 역할</option>${ROLES.map(r=>`<option${r===flt.role?' selected':''}>${r}</option>`).join('')}</select></div>
-   ${view==='teams'?`<div><label for="tm-only">상태</label><select id="tm-only"><option value="open"${flt.only==='open'?' selected':''}>모집 중만</option><option value="all"${flt.only==='all'?' selected':''}>전체</option></select></div>`:''}</div>
+   ${view==='teams'?`<div><label for="tm-only">상태</label><select id="tm-only"><option value="open"${flt.only==='open'?' selected':''}>모집 중</option><option value="all"${flt.only==='all'?' selected':''}>전체</option></select></div>`:''}</div>
   ${view==='teams'?`<div class="summary"><h2>${list.length}팀</h2><p>모집 마감 가까운 순 · 공고 마감일이 지나면 자동으로 닫혀요</p></div>
-   ${list.length?`<ul class="hp-team-grid">${list.map(teamCard).join('')}</ul>`:'<div class="empty"><p>조건에 맞는 팀이 아직 없어요. 먼저 팀을 만들어 보세요.</p></div>'}
-   ${lonely.length?`<section class="hp-lonely"><h3>팀을 만들 수 있는 공모전 <small>${lonely.length}개 · 마감 임박순</small></h3><ul>${lonely.map(a=>`<li><a href="#${h(a.id)}">${h(a.title)}</a><em class="hp-lonely-n${teamCount[a.id]?' has':''}">${teamCount[a.id]?'모집 중인 팀 '+teamCount[a.id]+'개':'아직 팀 없음'}</em><span>${HP.ddayText(a.end)}</span><button type="button" class="hp-link" data-new-for="${h(a.id)}">이 공모전으로 팀 만들기</button></li>`).join('')}</ul></section>`:''}`
+   ${list.length?`<ul class="hp-team-grid">${list.map(teamCard).join('')}</ul>`:'<div class="empty"><p>조건에 맞는 팀이 없어요. 필터를 바꾸거나 아래 공모전에서 팀을 만들어 보세요.</p></div>'}
+   ${lonely.length?`<section class="hp-lonely"><h3>팀을 만들 수 있는 공모전 <small>${lonely.length}개 · 마감 임박순</small></h3><ul>${lonely.map(a=>`<li><a href="#${h(a.id)}">${h(a.title)}</a><em class="hp-lonely-n${teamCount[a.id]?' has':''}">${teamCount[a.id]?'모집 중인 팀 '+teamCount[a.id]+'개':'아직 팀 없음'}</em><span>${HP.ddayText(a.end)}</span><button type="button" class="hp-link" data-new-for="${h(a.id)}">팀 만들기</button></li>`).join('')}</ul></section>`:''}`
   :`<div class="summary"><h2>${slist.length}명</h2><p>${me&&myOpenTeams(me).length?'내 팀에 맞는 사람에게 초대를 보내 보세요':'팀장이 되면 이 사람들에게 초대를 보낼 수 있어요'}</p></div>
    ${slist.length?`<ul class="hp-team-grid">${slist.map(seekerCard).join('')}</ul>`:'<div class="empty"><p>아직 팀을 찾는 사람이 없어요.</p></div>'}`}
   <p class="hp-hint hp-rules">이용 규칙: 한 사람이 동시에 모집할 수 있는 팀은 ${MAX_OPEN}개예요. 전화번호·실명은 글에 쓰지 말아 주세요. 홍보·광고·금전 요구 글은 신고되면 숨겨져요.</p>
  </div>`;
  const g=s=>sec.querySelector(s);
- let tq;g('#tm-q').oninput=e=>{flt.q=e.target.value;clearTimeout(tq);tq=setTimeout(()=>{renderTeams();const i=document.getElementById('tm-q');i.focus();i.setSelectionRange(i.value.length,i.value.length)},350)};
- g('#tm-role').onchange=e=>{flt.role=e.target.value;renderTeams()};
- if(g('#tm-only'))g('#tm-only').onchange=e=>{flt.only=e.target.value;renderTeams()};
- g('#tm-new').onclick=()=>openTeamForm();
+ const again=(selector)=>{renderTeams();g(selector)?.focus({preventScroll:true})};
+ const query=g('#tm-q');
+ let timer;
+ const search=()=>{
+   clearTimeout(timer);
+   const start=query.selectionStart,end=query.selectionEnd;
+   if(!query.isConnected||view!==query.dataset.view||location.hash!=='#teams')return;
+   flt.q=query.value;
+   const focused=document.activeElement===query;
+   renderTeams();
+   if(focused){const next=g('#tm-q');next.focus({preventScroll:true});next.setSelectionRange(start,end)}
+ };
+ query.dataset.view=view;
+ query.oncompositionstart=()=>clearTimeout(timer);
+ query.oninput=e=>{clearTimeout(timer);if(!e.isComposing)timer=setTimeout(search,280)};
+ query.oncompositionend=()=>{clearTimeout(timer);timer=setTimeout(search,280)};
+ query.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)search()};
+ g('#tm-role').onchange=e=>{flt.q=query.value;flt.role=e.target.value;again('#tm-role')};
+ if(g('#tm-only'))g('#tm-only').onchange=e=>{flt.q=query.value;flt.only=e.target.value;again('#tm-only')};
+ g('#clear-teams').onclick=()=>{Object.assign(flt,{q:'',role:'',only:'open'});again('#tm-q')};
+ g('#go-my-teams').onclick=()=>HP.requireLogin('로그인하면 내 팀과 지원 내역을 볼 수 있어요',()=>{W.HP_ME_TAB='team';location.hash='me'});
+  g('#tm-new').onclick=()=>openTeamForm();
  g('#sk-new').onclick=()=>openSeekerForm(null,mySeek);
- sec.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;renderTeams();HP.log('tab',{tab:'teams-'+view})});
+ sec.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;again('[data-view='+view+']');HP.log('tab',{tab:'teams-'+view})});
  sec.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>openTeam(b.dataset.team));
  sec.querySelectorAll('[data-new-for]').forEach(b=>b.onclick=()=>openTeamForm(HP.findNotice(b.dataset.newFor)));
  sec.querySelectorAll('[data-invite]').forEach(b=>b.onclick=()=>openInvite(DB.list('seekers',s=>s.id===b.dataset.invite)[0]));
@@ -171,6 +190,228 @@ function renderTeams(){
 }
 
 /* ---------- 팀 만들기 ---------- */
+// Runs inside the local teams module, reusing its existing validation, auth and save handlers.
+function recruitmentEditor({contests,t,edit}){
+ const roles=t.roles.map(r=>({...r}))
+ const fixed=Boolean(edit)
+ let step=t.notice_id?1:0,autoTitle=!edit,changed=false,composing=false
+ const d=HP.modal(`<form id="tm-form" class="hp-form" novalidate>
+ <div class="tm-heading">
+  <h2 id="tm-heading">${edit?'모집 글 수정':'팀 만들기'}</h2>
+  <ol aria-label="팀 만들기 순서">${['공모전 선택','모집 조건','모집 글'].map((l,i)=>`<li><span>${i+1}</span>${l}</li>`).join('')}</ol>
+ </div>
+ <div class="tm-body">
+  <section data-stage="0">
+   <h3 tabindex="-1">어떤 공모전에 참여하나요?</h3>
+   <input type="hidden" id="tm-n" value="${h(t.notice_id||'')}">
+   <label for="tm-find" class="sr">공모전 검색</label>
+   <input id="tm-find" type="search" autocomplete="off" placeholder="공모전 이름이나 주최 기관 검색">
+   <div class="tm-result"><span role="status"></span><button type="button" class="hp-link" id="tm-reset">검색 지우기</button></div>
+   <div id="tm-options" role="group" aria-label="참여할 공모전"></div>
+  </section>
+  <section data-stage="1" hidden>
+   <h3 tabindex="-1">어떤 팀원을 찾고 있나요?</h3>
+   <div class="tm-chosen"></div>
+   <div class="tm-label">모집 역할 <small>팀장 제외 · 역할당 최대 5명</small></div>
+   <div id="tm-roles"></div>
+   <div class="tm-result"><button type="button" class="hp-link" id="tm-addrole">＋ 역할 추가</button><b role="status" id="tm-total"></b></div>
+   <div class="tm-label" id="mode-label">진행 방식</div>
+   <select hidden id="tm-mode" aria-label="진행 방식">${MODES.map(m=>`<option${m===t.mode?' selected':''}>${h(m)}</option>`).join('')}</select>
+   <div id="mode-buttons" role="group" aria-labelledby="mode-label">${['대면','온라인','대면 + 온라인'].map((s,i)=>`<button type="button" aria-pressed="${t.mode===MODES[i]}">${s}</button>`).join('')}</div>
+   <label for="tm-dl" class="tm-label">모집 마감일</label>
+   <input type="date" id="tm-dl" value="${h(t.deadline||'')}" min="${todayKST()}" aria-describedby="tm-limit">
+   <p class="hp-hint" id="tm-limit"></p>
+  </section>
+  <section data-stage="2" hidden>
+   <h3 tabindex="-1">팀을 소개해 주세요</h3>
+   <div class="tm-chosen"></div>
+   <label class="tm-label" for="tm-t">모집 제목 <small>역할에 맞춰 채웠어요. 직접 수정할 수 있어요.</small></label>
+   <input id="tm-t" maxlength="60" required value="${h(t.title)}">
+   <label class="tm-label" for="tm-i">팀 소개 <small>10자 이상</small></label>
+   <textarea id="tm-i" rows="3" maxlength="600" required placeholder="어떤 아이디어를 준비 중인가요? 함께할 일을 알려 주세요.">${h(t.intro)}</textarea>
+   <label class="tm-label" for="tm-c">팀장 연락 방법</label>
+   <input id="tm-c" value="${h(t.contact)}" autocomplete="off" maxlength="120" required placeholder="오픈채팅 링크 또는 이메일" aria-describedby="tm-scope">
+   <p class="hp-hint" id="tm-scope">합류한 팀원에게만 표시돼요. 공개 소개에는 연락처를 적지 마세요.</p>
+   <details ${t.meet||t.want?'open':''}><summary>회의 일정과 희망 조건 추가 (선택)</summary>
+    <label class="tm-label" for="tm-meet">회의 일정</label>
+    <input id="tm-meet" maxlength="60" value="${h(t.meet)}" placeholder="예) 매주 화요일 저녁">
+    <label class="tm-label" for="tm-w">이런 분이면 좋아요</label>
+    <input id="tm-w" maxlength="120" value="${h(t.want)}" placeholder="예) 협업이 처음이어도 괜찮아요">
+   </details>
+  </section>
+ </div>
+ <div class="tm-controls">
+  <p id="tm-err" class="hp-err" role="alert"></p>
+  <div class="hp-actions">
+   <button type="button" id="tm-prev" class="btn-outline">이전</button>
+   <button type="button" id="tm-next" class="btn-fill">다음</button>
+   <button type="submit" class="btn-fill" hidden>${edit?'수정 완료':'모집 시작하기'}</button>
+  </div>
+ </div></form>`,{wide:true})
+ d.classList.add('team-editor')
+ d.setAttribute('aria-labelledby','tm-heading')
+ const q=s=>d.querySelector(s),form=q('#tm-form'),buttons=q('#tm-options')
+ const chosen=()=>HP.findNotice(q('#tm-n').value)
+ const total=()=>roles.reduce((sum,r)=>sum+r.need,0)
+ const names=()=>roles.map(r=>r.name+' '+r.need+'명').join(', ')
+ const clear=()=>{q('#tm-err').textContent='';form.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'))}
+ function fail(id,text){
+  const el=q(id)
+  const more=el.closest('details')
+  if(more)more.open=true
+  q('#tm-err').textContent=text
+  el.setAttribute('aria-invalid','true')
+  el.setAttribute('aria-errormessage','tm-err')
+  el.focus();el.scrollIntoView({block:'nearest'})
+  return false
+ }
+ function filter(){
+  const terms=q('#tm-find').value.trim().toLowerCase().split(/\s+/)
+  let count=0
+  for(const b of buttons.children){
+   b.hidden=!terms.every(word=>b.dataset.text.includes(word))
+   if(!b.hidden)count++
+  }
+  q('.tm-result span').textContent=count?count+'개 · 마감 가까운 순':contests.length?'검색 결과가 없어요. 검색어를 줄여 보세요.':'지금 참여할 수 있는 공모전이 없어요.'
+  q('#tm-reset').hidden=!q('#tm-find').value
+  const selected=buttons.querySelector('[aria-pressed=true]')
+  q('#tm-next').disabled=!selected||selected.hidden
+ }
+ for(const a of contests){
+  const b=document.createElement('button')
+  b.type='button'
+  b.dataset.text=(a.title+' '+a.org).toLowerCase()
+  b.dataset.id=a.id
+  b.setAttribute('aria-pressed',String(a.id===t.notice_id))
+  b.innerHTML=posterTile(a,'')+'<span><b>'+h(a.title)+'</b><small>'+h(a.org||'')+' · '+h(HP.ddayText(a.end))+'</small></span><i aria-hidden="true"></i>'
+  b.onclick=()=>{
+   if(q('#tm-n').value!==a.id)q('#tm-dl').value=a.end||''
+   q('#tm-n').value=a.id
+   for(const x of buttons.children)x.setAttribute('aria-pressed',String(x===b))
+   clear();q('#tm-next').disabled=false
+  }
+  buttons.append(b)
+ }
+ q('#tm-find').oninput=filter
+ q('#tm-reset').onclick=()=>{q('#tm-find').value='';filter();q('#tm-find').focus()}
+ filter()
+ function recount(){
+  q('#tm-total').textContent='총 '+total()+'명 모집'
+  q('#tm-addrole').disabled=roles.length>=4
+ }
+ function draw(i,selector){
+  const root=q('#tm-roles')
+  root.innerHTML=roles.map((r,k)=>{
+   const min=Math.max(1,r.filled||0)
+   return `<div class="crew-row" data-index="${k}">
+    <select aria-label="${k+1}번째 역할" ${r.filled?'disabled':''}>${ROLES.map(x=>`<option ${r.name===x?'selected':''} ${roles.some(o=>o!==r&&o.name===x)?'disabled':''}>${h(x)}</option>`).join('')}</select>
+    <div class="counter">
+     <button type="button" aria-label="${h(r.name)} 인원 줄이기" data-step="-1" ${r.need<=min?'disabled':''}>−</button>
+     <output>${r.need}명</output>
+     <button type="button" aria-label="${h(r.name)} 인원 늘리기" data-step="1" ${r.need>=5?'disabled':''}>＋</button>
+    </div>
+    ${roles.length>1&&!r.filled?`<button type="button" class="remove" aria-label="${h(r.name)} 역할 삭제">×</button>`:''}
+   </div>`
+  }).join('')
+  recount()
+  if(selector){
+   const row=root.children[i]
+   const el=row.querySelector(selector)
+   ;(el&&!el.disabled?el:row.querySelector('select:enabled,button:enabled'))?.focus({preventScroll:true})
+  }
+ }
+ draw()
+ q('#tm-roles').onchange=e=>{
+  const i=+e.target.closest('.crew-row').dataset.index
+  roles[i].name=e.target.value
+  draw(i,'select')
+ }
+ q('#tm-roles').onclick=e=>{
+  const btn=e.target.closest('button')
+  if(!btn)return
+  const i=+btn.closest('.crew-row').dataset.index
+  if(btn.classList.contains('remove')){roles.splice(i,1);draw(Math.min(i,roles.length-1),'select')}
+  else {roles[i].need+=Number(btn.dataset.step);draw(i,'[data-step="'+btn.dataset.step+'"]')}
+  changed=true
+ }
+ q('#tm-addrole').onclick=()=>{
+  if(roles.length===4)return
+  roles.push({name:ROLES.find(n=>!roles.some(r=>r.name===n)),need:1,filled:0})
+  draw(roles.length-1,'select')
+  q('#tm-roles').lastElementChild.scrollIntoView({block:'nearest'})
+  changed=true
+ }
+ const modes=[...q('#mode-buttons').children]
+ modes.forEach((b,i)=>b.onclick=()=>{
+  modes.forEach(x=>x.setAttribute('aria-pressed',String(x===b)))
+  q('#tm-mode').value=MODES[i];changed=true
+ })
+ q('#tm-t').oninput=()=>{autoTitle=false}
+ function show(n){
+  clear();step=n
+  form.querySelectorAll('[data-stage]').forEach((p,i)=>p.hidden=i!==step)
+  form.querySelectorAll('ol li').forEach((li,i)=>{li.classList.toggle('past',i<step);if(i===step)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current')})
+  q('#tm-prev').textContent=step===(fixed?1:0)?'취소':'이전'
+  q('#tm-next').hidden=step===2
+  q('#tm-next').disabled=step===0&&!chosen()
+  if(!step)filter()
+  q('#tm-next').textContent=step===0?'모집 조건 설정':'모집 글 작성'
+  q('[type=submit]').hidden=step!==2
+  const a=chosen()
+  const box=q('[data-stage="'+step+'"] .tm-chosen')
+  if(box)box.innerHTML='<b>'+h(a?.title||t.notice_title)+'</b><small>'+h(step===1?(a?.end?'공모전 마감 '+a.end:'원문에서 마감일을 확인하세요'):names()+' · '+q('#tm-mode').value+' · '+(q('#tm-dl').value||a?.end||'상시'))+'</small>'
+  if(step===1){
+   q('#tm-dl').max=a?.end||''
+   q('#tm-limit').textContent=a?.end?'공모전 마감일인 '+a.end+'까지 모집할 수 있어요.':'마감일을 비우면 직접 모집을 마감할 수 있어요.'
+  }
+  if(step===2){
+   if(autoTitle)q('#tm-t').value=names()+' 모집합니다'
+   else q('label[for=tm-t] small').textContent='최대 60자'
+  }
+  q('.tm-body').scrollTop=0
+  q('[data-stage="'+step+'"] h3').focus({preventScroll:true})
+ }
+ function next(){
+  if(step===0&&(!chosen()||q('#tm-next').disabled))return fail('#tm-find','공모전을 선택해 주세요.')
+  if(step===1){
+   const date=q('#tm-dl'),end=chosen()?.end
+   if(date.validity.badInput||date.value&&date.value<todayKST())return fail('#tm-dl','오늘 이후의 날짜를 입력해 주세요.')
+   if(end&&date.value>end)return fail('#tm-dl','공모전 마감일인 '+end+'까지 선택할 수 있어요.')
+   if(!date.value&&end)date.value=end
+  }
+  show(step+1)
+ }
+ function cancel(){if(!changed||confirm('작성한 내용을 지우고 닫을까요?'))d.close()}
+ d.addEventListener('cancel',e=>{e.preventDefault();cancel()})
+ d.addEventListener('click',e=>{
+  if(e.target===d||e.target.closest('[data-close]')){e.stopImmediatePropagation();cancel()}
+ },true)
+ q('#tm-prev').onclick=()=>step===(fixed?1:0)?cancel():show(step-1)
+ q('#tm-next').onclick=next
+ form.addEventListener('input',e=>{clear();if(e.target.id!=='tm-find')changed=true})
+ form.oncompositionstart=()=>composing=true
+ form.oncompositionend=()=>composing=false
+ form.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.isComposing&&!composing&&e.target.tagName==='INPUT'){
+   e.preventDefault()
+   if(e.target.id==='tm-find')buttons.querySelector('button:not([hidden])')?.focus()
+   else if(e.target.id==='tm-t')q('#tm-i').focus()
+   else if(step===1)next()
+  }
+ })
+ form.addEventListener('submit',e=>{
+  function invalid(id,text){e.preventDefault();e.stopImmediatePropagation();fail(id,text)}
+  if(step!==2||composing){e.preventDefault();e.stopImmediatePropagation();return}
+  if(q('#tm-t').value.trim().length<2)return invalid('#tm-t','모집 제목을 2자 이상 적어 주세요.')
+  if(q('#tm-i').value.trim().length<10)return invalid('#tm-i','팀 소개를 10자 이상 적어 주세요.')
+  for(const id of ['#tm-t','#tm-i','#tm-meet','#tm-w'])if(PHONE.test(q(id).value))return invalid(id,'전화번호는 팀장 연락 방법에만 적어 주세요.')
+  const cc=contactCheck(q('#tm-c').value)
+  if(!cc.ok)return invalid('#tm-c',cc.err)
+ },true)
+ show(step)
+ return {d,q,roles}
+}
+
 function openTeamForm(notice,edit){
  HP.requireLogin('팀원을 모집하려면 로그인해 주세요',u=>{
   if(HP.pnuOn&&!u.verified){HP.openPnuVerify(()=>openTeamForm(notice,edit),'팀원 모집 글은 부산대 인증을 마친 계정만 쓸 수 있어요');return}
@@ -178,32 +419,7 @@ function openTeamForm(notice,edit){
   if(!edit&&mineOpen>=MAX_OPEN){HP.toast(`동시에 모집할 수 있는 팀은 ${MAX_OPEN}개예요. 기존 모집을 마감해 주세요`);return}
   const contests=A.filter(active).filter(isContest).sort(cmpEnd);
   const t=edit||{notice_id:notice?notice.id:'',title:'',intro:'',want:'',roles:[{name:'기획',need:1,filled:0}],mode:MODES[2],meet:'',deadline:notice&&notice.end||'',contact:u.contact||''};
-  const d=HP.modal(`<form class="hp-form" id="tm-form" novalidate><h2>${edit?'모집 글 수정':'팀원 모집하기'}</h2>
-   <p class="hp-sub">효온에 올라온 공모전만 고를 수 있어요. 모집글을 올리면 지원을 받을 수 있고, "팀 찾는 사람"에게 직접 초대하거나 초대 링크로 친구를 바로 합류시킬 수도 있어요.</p>
-   <div class="hp-grid2">
-    <div class="hp-field wide"><label for="tm-n">공모전 <em class="req">필수</em></label><select id="tm-n" ${edit?'disabled':''}><option value="">공모전 선택</option>${contests.map(a=>`<option value="${h(a.id)}"${a.id===t.notice_id?' selected':''}>${h(a.title.slice(0,60))} (${HP.ddayText(a.end)})</option>`).join('')}</select></div>
-    <div class="hp-field wide hp-tm-poster" id="tm-poster" hidden></div>
-    <div class="hp-field wide"><label for="tm-t">제목 <em class="req">필수</em></label><input id="tm-t" maxlength="60" value="${h(t.title)}" placeholder="예) 데이터 분석 같이 할 2명 모집"></div>
-    <div class="hp-field wide"><label>구하는 역할과 인원 <em class="req">필수</em></label><div id="tm-roles" class="hp-roles"></div><button type="button" class="hp-link" id="tm-addrole">+ 역할 추가</button></div>
-    <div class="hp-field"><label for="tm-mode">진행 방식</label><select id="tm-mode">${MODES.map(m=>`<option${m===t.mode?' selected':''}>${m}</option>`).join('')}</select></div>
-    <div class="hp-field"><label for="tm-dl">모집 마감일</label><input id="tm-dl" type="date" value="${h(t.deadline)}"></div>
-    <div class="hp-field wide"><label for="tm-meet">회의 방식·빈도</label><input id="tm-meet" maxlength="60" value="${h(t.meet)}" placeholder="예) 주 1회 저녁, 온라인 (자세한 장소는 적지 마세요)"></div>
-    <div class="hp-field wide"><label for="tm-i">팀 소개·아이디어 <em class="req">필수</em></label><textarea id="tm-i" rows="4" maxlength="600" placeholder="지금 어디까지 준비됐는지, 어떤 결과물을 낼지">${h(t.intro)}</textarea></div>
-    <div class="hp-field wide"><label for="tm-w">이런 분이면 좋아요</label><input id="tm-w" maxlength="120" value="${h(t.want)}"></div>
-    <div class="hp-field wide"><label for="tm-c">팀장 연락 방법 <em class="req">필수</em></label><input id="tm-c" type="text" value="${h(t.contact)}" placeholder="오픈채팅 링크 · 전화번호 · 이메일 · 인스타(@아이디) 등" maxlength="120" autocomplete="off"><small class="hp-hint">편한 방법으로 적어요. 이 칸은 <b>합류가 확정된 팀원과 나에게만</b> 보여요. 제목·소개에는 번호를 쓸 수 없어요.</small></div>
-   </div>
-   <p class="hp-err" id="tm-err" role="alert"></p>
-   <div class="hp-actions"><span></span><button class="btn-fill" type="submit">${edit?'저장':'모집 시작'}</button></div></form>`,{wide:true});
-  let roles=t.roles.map(r=>Object.assign({},r));
-  const q=s=>d.querySelector(s);
-  const drawRoles=()=>{q('#tm-roles').innerHTML=roles.map((r,i)=>`<div class="hp-role-row"><select data-i="${i}" data-k="name" aria-label="역할">${ROLES.map(x=>`<option${x===r.name?' selected':''}>${x}</option>`).join('')}</select><input type="number" min="1" max="5" value="${r.need}" data-i="${i}" data-k="need" aria-label="인원"><span>명</span>${roles.length>1?`<button type="button" class="hp-link danger" data-rm="${i}">빼기</button>`:''}</div>`).join('')};
-  drawRoles();
-  q('#tm-roles').onchange=e=>{const i=+e.target.dataset.i,k=e.target.dataset.k;if(k)roles[i][k]=k==='need'?Math.max(1,Math.min(5,+e.target.value||1)):e.target.value};
-  q('#tm-roles').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){roles.splice(+b.dataset.rm,1);drawRoles()}};
-  q('#tm-addrole').onclick=()=>{if(roles.length>=4){HP.toast('역할은 4개까지예요');return}roles.push({name:'기타',need:1,filled:0});drawRoles()};
-  const prev=()=>{const a=HP.findNotice(edit?t.notice_id:q('#tm-n').value);const box=q('#tm-poster');if(!box)return;box.hidden=!a;if(a)box.innerHTML=posterTile(a,edit?t.poster:'','','md')+`<p><b>${h(a.title)}</b><span>${a.end?'공모전 마감 '+HP.fmtDate(a.end)+' · '+HP.ddayText(a.end):'마감일 원문 확인'}</span><small>이 공모전 포스터가 팀 글에 함께 보여요</small></p>`};
-  q('#tm-n').onchange=e=>{const a=HP.findNotice(e.target.value);if(a&&a.end&&!q('#tm-dl').value)q('#tm-dl').value=a.end;prev()};
-  prev();
+  const {d,q,roles}=recruitmentEditor({contests,t,edit});
   q('#tm-form').onsubmit=async e=>{
    e.preventDefault();
    const nid=edit?t.notice_id:q('#tm-n').value,a=HP.findNotice(nid);
@@ -233,20 +449,20 @@ function openTeamForm(notice,edit){
    else{const r=DB.insert('teams',Object.assign({leader:u.id,notice_id:a.id,notice_key:noticeKey(a),notice_title:a.title,notice_end:a.end||'',poster:posterOf(a,''),status:'open',reports:0,invite_code:Math.random().toString(36).slice(2,10)},v));
     HP.log('team_create',{team_id:r.id,notice_key:noticeKey(a),roles:roles.map(x=>x.name).join(','),need:roles.reduce((s,x)=>s+x.need,0),mode:v.mode});
     if(!u.contact)DB.updateMe({contact:v.contact});
-    d.close();HP.toast('모집을 시작했어요. 팀 찾는 사람에게 초대도 보내 보세요');openTeam(r.id);if(location.hash==='#teams')renderTeams();return}
+    d.close();HP.toast('모집을 시작했어요. 팀 찾는 사람에게 초대도 보내 보세요');view='teams';Object.assign(flt,{q:'',role:'',only:'open'});openTeam(r.id);if(location.hash==='#teams')renderTeams();return}
    d.close();HP.toast('저장했어요');
-   if(location.hash==='#teams')renderTeams();
+   if(location.hash==='#teams')renderTeams();else if(location.hash==='#me')HP.renderMe();
   };
  });
 }
 HP.openTeamForm=openTeamForm;
 
-/* ---------- 팀 구해요 등록 ---------- */
+/* ---------- 내 소개 등록 ---------- */
 function openSeekerForm(notice,edit){
- HP.requireLogin('팀 구해요 등록은 로그인 후 할 수 있어요',u=>{
+ HP.requireLogin('내 소개 등록은 로그인 후 할 수 있어요',u=>{
   const contests=A.filter(active).filter(isContest).sort(cmpEnd);
   const s=edit||{notice_id:notice?notice.id:'',roles:[],intro:''};
-  const d=HP.modal(`<form class="hp-form" id="sk-form" novalidate><h2>${edit?'팀 구해요 수정':'팀 구해요 등록'}</h2>
+  const d=HP.modal(`<form class="hp-form" id="sk-form" novalidate><h2>${edit?'팀 구해요 수정':'내 소개 등록'}</h2>
    <p class="hp-sub">등록하면 팀장들이 "팀 찾는 사람" 목록에서 나를 보고 초대를 보낼 수 있어요. 닉네임·학과·학년·한 줄 소개·할 수 있는 것이 보이고, 이메일은 보이지 않아요.</p>
    <div class="hp-grid2">
     <div class="hp-field wide"><label for="sk-n">어떤 공모전?</label><select id="sk-n"><option value="">공모전 상관없이</option>${contests.map(a=>`<option value="${h(a.id)}"${a.id===s.notice_id?' selected':''}>${h(a.title.slice(0,60))} (${HP.ddayText(a.end)})</option>`).join('')}</select></div>
@@ -412,7 +628,7 @@ function openTeam(id){
   <div><h2>${h(t.title)}</h2>
   <p class="hp-team-contest">${n?`<a href="#${h(n.id)}" data-close>${h(n.title)}</a> · 공모전 마감 ${HP.fmtDate(n.end)}`:h(t.notice_title)}</p></div></div>
   <dl class="hp-team-info">
-   <div><dt>구하는 역할</dt><dd class="hp-team-roles">${t.roles.map(r=>`<span class="${(r.filled||0)>=r.need?'full':''}">${h(r.name)} ${r.filled||0}/${r.need}</span>`).join('')}</dd></div>
+   <div><dt>구하는 역할</dt><dd class="hp-team-roles">${t.roles.map(r=>`<span class="${(r.filled||0)>=r.need?'full':''}">${h(r.name)} ${r.need>(r.filled||0)?(r.need-(r.filled||0))+'명 모집':'마감'}</span>`).join('')}</dd></div>
    <div><dt>진행 방식</dt><dd>${h(t.mode)}${t.meet?' · '+h(t.meet):''}</dd></div>
    <div><dt>팀장</dt><dd>${leaderSeen(t)?`${h(L.nickname)} ${L.verified?'<span class="hp-badge ok">부산대 인증</span>':''} <small>${h(userLine(L))}</small>`:'<small>이름·학과는 합류가 확정되면 공개돼요</small>'}</dd></div>
    <div><dt>팀원</dt><dd>${mem.length?mem.map(x=>h((DB.user(x.uid)||{}).nickname||'?')+` (${h(x.role)})`).join(', '):'아직 없음'}</dd></div>
@@ -422,7 +638,7 @@ function openTeam(id){
   ${mine?`<section class="hp-team-manage">
     <h3>팀원 직접 모으기</h3>
     <div class="hp-recruit">
-     <div><b>초대 링크</b><p class="hp-hint" style="margin:2px 0 8px">친구에게 보내면 지원 없이 바로 합류해요.</p><div class="hp-mailrow"><input id="tm-link" readonly value="${h(link)}" aria-label="초대 링크"><button type="button" class="btn-outline" id="tm-copy">복사</button></div></div>
+     <div><b>초대 링크</b><p class="hp-hint" style="margin:2px 0 8px">초대 링크로 바로 합류할 수 있어요. 함께할 사람에게만 보내세요.</p><div class="hp-mailrow"><input id="tm-link" readonly value="${h(link)}" aria-label="초대 링크"><button type="button" class="btn-outline" id="tm-copy">복사</button></div></div>
      <div><b>팀 찾는 사람 ${cands.length?`· 추천 ${cands.length}명`:''}</b>${cands.length?`<ul class="hp-cand-list">${cands.map(s=>{const su=DB.user(s.uid)||{};const inv=sent.find(x=>x.to===s.uid&&x.status==='pending');return `<li><div><b>${h(su.nickname||'?')}</b> <small>${h(userLine(su))}</small><p>${(s.roles||[]).map(h).join(' · ')} — ${h(s.intro.slice(0,50))}</p></div>${inv?'<span class="hp-badge">초대 보냄</span>':`<button type="button" class="btn-outline" data-inv-seek="${h(s.id)}">초대</button>`}</li>`}).join('')}</ul>`:'<p class="hp-hint">아직 이 공모전으로 팀을 찾는 사람이 없어요.</p>'}<button type="button" class="hp-link" id="tm-seekers">팀 찾는 사람 전체 보기 →</button></div>
     </div>
     ${sent.length?`<p class="hp-hint">보낸 초대: ${sent.map(x=>h((DB.user(x.to)||{}).nickname||'?')+' '+({pending:'대기',accepted:'수락',declined:'거절',expired:'만료'}[x.status]||x.status)).join(' · ')}</p>`:''}
@@ -436,14 +652,38 @@ function openTeam(id){
     ${myApp.status==='pending'?'<button type="button" class="btn-outline" id="ap-cancel">지원 취소</button>':''}</section>`
   :open?`<form class="hp-form hp-team-apply" id="ap-form"><h3>지원하기</h3>
     <div class="hp-grid2"><div class="hp-field"><label for="ap-role">지원 역할</label><select id="ap-role">${openRoles(t).map(r=>`<option>${h(r.name)}</option>`).join('')}</select></div>
-    <div class="hp-field wide"><label for="ap-msg">팀장에게 한마디 <small>(소개·가능한 시간, 200자)</small></label><textarea id="ap-msg" maxlength="200" rows="3" placeholder="예) 피그마로 포스터 만들어 본 적 있어요. 평일 저녁 회의 가능해요."></textarea></div></div>
+    <div class="hp-field wide"><label for="ap-msg">팀장에게 한마디 <small>(소개·가능한 시간, 5~200자)</small></label><textarea id="ap-msg" maxlength="200" rows="3" placeholder="예) 피그마로 포스터 만들어 본 적 있어요. 평일 저녁 회의 가능해요."></textarea></div></div>
     <p class="hp-hint">팀장에게는 닉네임, 학과·학년, 한 줄 소개, 할 수 있는 것이 보여요. 이메일은 보이지 않아요.</p>
     <p class="hp-err" id="ap-err" role="alert"></p><div class="hp-actions"><span></span><button class="btn-fill" type="submit">지원하기</button></div></form>`
   :'<p class="hp-hint">모집이 마감됐어요.</p>'}
   <div class="hp-team-foot"><button type="button" class="hp-link" id="tm-share">링크 복사</button>${!mine?'<button type="button" class="hp-link danger" id="tm-report">신고</button>':''}</div>
  </div>`,{wide:true});
  const q=s=>d.querySelector(s);
- const re=()=>{d.close();openTeam(id);if(location.hash==='#teams')renderTeams()};
+ if(q('#ap-form')){
+    q('#ap-msg').setAttribute('aria-describedby','ap-err');
+    q('#ap-msg').minLength=5;
+    q('#ap-msg').oninput=()=>{q('#ap-err').textContent='';q('#ap-msg').removeAttribute('aria-invalid')};
+    q('#ap-form').addEventListener('submit',e=>{
+     const msg=q('#ap-msg');
+     if(msg.value.trim().length<5||PHONE.test(msg.value)){
+       e.preventDefault();e.stopImmediatePropagation();
+       q('#ap-err').textContent=PHONE.test(msg.value)?'전화번호는 소개에서 빼 주세요.':'한마디를 5자 이상 적어 주세요.';
+       msg.setAttribute('aria-invalid','true');msg.focus()
+     }
+    },true)
+    if(!me)q('#ap-form [type=submit]').textContent='로그인하고 지원하기';
+ }
+ const manage=q('.hp-team-manage');
+ if(manage){
+   const group=document.createElement('details');
+   const sum=document.createElement('summary');sum.textContent='초대 링크와 추천 팀원 보기';group.append(sum);
+   const title=manage.querySelector('h3'),recruit=manage.querySelector('.hp-recruit');
+   title.replaceWith(group);
+   group.append(recruit);
+   manage.append(group);
+   manage.prepend(manage.querySelector('.hp-actions'));
+ }
+ const re=()=>{d.close();openTeam(id);if(location.hash==='#teams')renderTeams();if(location.hash==='#me')HP.renderMe()};
  if(q('#ap-form'))q('#ap-form').onsubmit=e=>{e.preventDefault();
   HP.requireLogin('지원하려면 로그인해 주세요',async u=>{
    const msg=q('#ap-msg').value.trim();if(msg.length<5){q('#ap-err').textContent='한마디를 5자 이상 적어 주세요.';return}
@@ -451,14 +691,18 @@ function openTeam(id){
    if(SV()){
     const r=await HP.srv.apply(t.id,q('#ap-role').value,msg);
     if(!r.ok){q('#ap-err').textContent=r.err;return}
-    HP.log('team_apply',{team_id:t.id,notice_key:t.notice_key,role:q('#ap-role').value});HP.toast('지원했어요. 팀장이 수락하면 연락처가 보여요');re();return;
+    HP.log('team_apply',{team_id:t.id,notice_key:t.notice_key,role:q('#ap-role').value});HP.toast('지원했어요. 팀장이 수락하면 연락처가 보여요');re();demoDialog=document.querySelector('dialog[open]:has(.hp-team-detail)');return;
    }
    const prev=DB.list('apps',x=>x.team_id===t.id&&x.uid===u.id)[0];
    const role=q('#ap-role').value;
    if(prev)DB.update('apps',prev.id,{role,message:msg,status:'pending'});else DB.insert('apps',{team_id:t.id,uid:u.id,role,message:msg,status:'pending',via:'apply'});
    HP.log('team_apply',{team_id:t.id,notice_key:t.notice_key,role});
-   if(t.demo){const ap=DB.list('apps',x=>x.team_id===t.id&&x.uid===u.id)[0];setTimeout(()=>{DB.update('apps',ap.id,{status:'accepted'});fillRole(t,ap.role);HP.toast('예시 팀장이 지원을 수락했어요. 연락처가 열렸어요')},1200)}
-   HP.toast('지원했어요. 팀장이 수락하면 연락처가 보여요');re();
+   let demoDialog;if(t.demo){const ap=DB.list('apps',x=>x.team_id===t.id&&x.uid===u.id)[0];setTimeout(()=>{
+     if(!DB.list('apps',x=>x.id===ap.id&&x.status==='pending').length||!openRoles(t).some(x=>x.name===ap.role))return;
+     DB.update('apps',ap.id,{status:'accepted'});fillRole(t,ap.role);
+     if(demoDialog?.open&&DB.me()?.id===u.id){demoDialog.close();openTeam(t.id)}
+     if(location.hash==='#teams')renderTeams();HP.toast('예시 팀장이 지원을 수락했어요. 연락처가 열렸어요')},1200)}
+   HP.toast('지원했어요. 팀장이 수락하면 연락처가 보여요');re();demoDialog=document.querySelector('dialog[open]:has(.hp-team-detail)');
   });
  };
  if(q('#ap-cancel'))q('#ap-cancel').onclick=async()=>{
@@ -475,7 +719,7 @@ function openTeam(id){
   DB.update('invites',myInv.id,{status:'declined'});HP.log('team_invite_answer',{team_id:t.id,decision:'declined'});re()};
  d.querySelectorAll('[data-dec]').forEach(b=>b.onclick=async()=>{const li=b.closest('[data-app]'),ap=DB.list('apps',x=>x.id===li.dataset.app)[0],st=b.dataset.dec;
   if(SV()){const r=await HP.srv.decide(ap.id,st);if(!r.ok)return srvFail(r);HP.log('team_decide',{team_id:t.id,decision:st,role:ap.role});re();return}
-  if(st==='accepted'){const r=t.roles.find(x=>x.name===ap.role);if(r&&(r.filled||0)>=r.need){HP.toast('이 역할은 이미 다 찼어요');return}DB.update('apps',ap.id,{status:st});fillRole(t,ap.role)}
+  if(st==='accepted'){const r=t.roles.find(x=>x.name===ap.role);if(!r||(r.filled||0)>=r.need){HP.toast('이 역할은 이미 다 찼어요');return}DB.update('apps',ap.id,{status:st});fillRole(t,ap.role)}
   else DB.update('apps',ap.id,{status:st});
   HP.log('team_decide',{team_id:t.id,decision:st,role:ap.role});re()});
  d.querySelectorAll('[data-kick]').forEach(b=>b.onclick=async()=>{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='한 번 더';return}const ap=DB.list('apps',x=>x.id===b.closest('[data-mem]').dataset.mem)[0];
@@ -514,7 +758,7 @@ HP.renderMyTeams=function(body,u){
   ${invs.length?`<h4 class="hp-h4">받은 초대 ${invs.length}</h4><ul class="hp-inv-list">${invs.map(x=>{const t=teamOf(x.team_id);const L=t?leaderOf(t):{};return t?`<li data-iv="${h(x.id)}"><div><b>${h(t.title)}</b><p>${h(L.nickname)} 팀장 · ${h(x.role)} 역할 · ${h((HP.findNotice(t.notice_id)||{title:t.notice_title}).title.slice(0,30))}</p>${x.message?`<p class="hp-app-msg">“${h(x.message)}”</p>`:''}</div><div class="hp-app-act"><button type="button" class="btn-outline" data-iva="view">보기</button><button type="button" class="btn-fill" data-iva="yes">수락</button><button type="button" class="btn-outline" data-iva="no">거절</button></div></li>`:''}).join('')}</ul>`:''}
   <h4 class="hp-h4">내가 모집하는 팀 ${lead.length}</h4>${lead.length?`<ul class="hp-team-grid">${lead.map(teamCard).join('')}</ul>`:'<p class="hp-hint">아직 없어요.</p>'}
   <h4 class="hp-h4">합류·지원한 팀 ${apps.length}</h4>${apps.length?`<ul class="hp-team-grid">${apps.map(a=>teamOf(a.team_id)).filter(Boolean).map(teamCard).join('')}</ul>`:'<p class="hp-hint">아직 없어요.</p>'}
-  <h4 class="hp-h4">팀 구해요</h4>${mySeek?`<p class="hp-hint">등록 중: ${(mySeek.roles||[]).map(h).join(', ')} · ${mySeek.notice_title?h(mySeek.notice_title.slice(0,30)):'공모전 상관없이'} <button type="button" class="hp-link" id="my-seek">수정</button></p>`:'<p class="hp-hint">등록하면 팀장들이 초대를 보낼 수 있어요. <button type="button" class="hp-link" id="my-seek">팀 구해요 등록</button></p>'}`;
+  <h4 class="hp-h4">팀 구해요</h4>${mySeek?`<p class="hp-hint">등록 중: ${(mySeek.roles||[]).map(h).join(', ')} · ${mySeek.notice_title?h(mySeek.notice_title.slice(0,30)):'공모전 상관없이'} <button type="button" class="hp-link" id="my-seek">수정</button></p>`:'<p class="hp-hint">등록하면 팀장들이 초대를 보낼 수 있어요. <button type="button" class="hp-link" id="my-seek">내 소개 등록</button></p>'}`;
  body.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>openTeam(b.dataset.team));
  body.querySelector('#my-seek').onclick=()=>openSeekerForm(null,mySeek);
  body.querySelectorAll('[data-iva]').forEach(b=>b.onclick=async()=>{const iv=DB.list('invites',x=>x.id===b.closest('[data-iv]').dataset.iv)[0];
@@ -540,14 +784,14 @@ HP.on('detail',a=>{
  const box=document.createElement('div');box.className='hp-detail-box hp-team-box';
  box.innerHTML=`<p class="cal-add-title">함께할 팀원 찾기</p><p class="cal-add-sub">${open.length?`모집 중인 팀 ${open.length}개`:'아직 모집 중인 팀이 없어요'}${seek.length?` · 팀 찾는 사람 ${seek.length}명`:''}</p>
   ${open.slice(0,3).map(t=>`<button type="button" class="hp-mini-team" data-team="${h(t.id)}"><b>${h(t.title)}</b><span>${openRoles(t).map(r=>h(r.name)).join(' · ')||'자리 마감'}</span></button>`).join('')}
-  <div class="hp-mini-links">${active(a)?'<button type="button" class="hp-link" data-seek-new>이 공모전 팀 구해요 등록</button>':''}<a class="hp-link" href="#teams">팀원 모집 전체 보기</a></div>`;
+  <div class="hp-mini-links">${active(a)?'<button type="button" class="hp-link" data-seek-new>이 공모전 내 소개 등록</button>':''}<a class="hp-link" href="#teams">팀원 모집 전체 보기</a></div>`;
  side.insertBefore(box,side.querySelector('.hp-pf-hint')||side.querySelector('.report'));
  box.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>openTeam(b.dataset.team));
  const sb=box.querySelector('[data-seek-new]');if(sb)sb.onclick=()=>openSeekerForm(a,DB.me()&&DB.list('seekers',s=>s.uid===DB.me().id&&s.status==='open')[0]);
 });
 
 /* 초대 링크 처리 */
-function checkJoin(){const m=decodeURIComponent(location.hash.slice(1)).match(/^join-([a-z0-9]+)$/i);if(m)joinByCode(m[1])}
+function checkJoin(){const m=routeHash().match(/^join-([a-z0-9]+)$/i);if(m)joinByCode(m[1])}
 addEventListener('hashchange',checkJoin);
 
 HP.on('route',r=>{if(r==='teams')renderTeams()});

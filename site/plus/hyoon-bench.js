@@ -136,7 +136,7 @@ W.renderAll=function(){
   if(nActive()){baseList.forEach(({li,a})=>{if(!pass(a,F)){li.remove();shown--}})}
   const cnt=document.getElementById('all-count');
   if(cnt&&nActive())cnt.textContent=cnt.textContent.replace(/\s*\d+건.*$/,'')+` ${shown}건 · 필터 ${nActive()}개 적용 중`;
-  if(nActive()&&!shown)grid.innerHTML=`<li class="empty"><p>필터에 맞는 공고가 없어요</p><button type="button" class="btn-outline" data-hp-fclear>필터 모두 지우기</button></li>`;
+  if(nActive()&&!shown)grid.innerHTML=`<li class="empty"><p>필터에 맞는 공고가 없어요</p><button type="button" class="btn-outline" data-hp-fclear>검색·필터 초기화</button></li>`;
   paintFilterBtn();
  });
 };
@@ -173,7 +173,7 @@ function openFilter(){
 }
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-hp-filter]')){openFilter();return}
- if(e.target.closest('[data-hp-fclear]')){F={};saveF(F);W.renderAll()}
+ if(e.target.closest('[data-hp-fclear]')){F={};saveF(F);resetSearch()}
 });
 
 /* ---------- 상세: 요약 바 · 시상 칩 · 문의 · 관련 공고 · 저장 학생 분포 ---------- */
@@ -251,10 +251,10 @@ function compact(){
  if(miss.length)grid.insertAdjacentHTML('afterend','<p class="hp-missing">원문에서 확인해 주세요: '+miss.join(' · ')+'</p>');
 }
 HP.on('detail',a=>T(()=>{decorate(a);compact()}));
-HP.on('saved',()=>T(()=>{const a=HP.findNotice(decodeURIComponent(location.hash.slice(1)));if(a)decorate(a)}));
+HP.on('saved',()=>T(()=>{const a=HP.findNotice(routeHash());if(a)decorate(a)}));
 document.addEventListener('click',e=>{
  if(e.target.closest('[data-hp-statsave]')){const b=document.querySelector('#dc .bm-toggle');if(b)b.click();return}
- if(e.target.closest('[data-hp-ask]')){const a=HP.findNotice(decodeURIComponent(location.hash.slice(1)));HP.log&&a&&HP.log('outbound',{notice_key:noticeKey(a),tab:'detail',method:'ask'})}
+ if(e.target.closest('[data-hp-ask]')){const a=HP.findNotice(routeHash());HP.log&&a&&HP.log('outbound',{notice_key:noticeKey(a),tab:'detail',method:'ask'})}
 });
 
 HP.on('ready',()=>T(()=>{paintFilterBtn();if(typeof renderAll==='function')W.renderAll()}));

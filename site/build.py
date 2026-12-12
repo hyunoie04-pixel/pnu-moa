@@ -3,6 +3,8 @@
     python site/build.py            # fetch the live sheet (public GViz) and write site/index.html
     python site/build.py --offline  # reuse site/snapshot.json + site/snapshot.meta.json (no network)
 """
+import base64
+import hashlib
 import csv
 import json
 import re
@@ -66,33 +68,58 @@ def fetch_rows():
 
 
 
-# --- plus (login phase 1) ---
+def render_template(template, values):
+    # Insert data once. Never interpret sheet text as HTML or another marker.
+    markers = {f"/*{key}*/": (name, value) for key, (name, value) in values.items()}
+    for marker in markers:
+        if template.count(marker) != 1:
+            raise ValueError(f"expected exactly one {marker} in template.html")
+
+    def render(match):
+        name, value = markers[match[0]]
+        encoded = json.dumps(value, ensure_ascii=False).replace("<", r"\u003c")
+        return f"const {name}={encoded};"
+
+    return re.sub("|".join(map(re.escape, markers)), render, template)
+
+
 def inject_plus(html):
-    """site/plus/manifest.json 이 있으면 그 CSS·JS 를 index.html 에 끼워 넣는다. 실패해도 사이트 빌드는 계속한다."""
     pdir = HERE / "plus"
-    mf = pdir / "manifest.json"
-    if not mf.exists():
-        return html
-    try:
-        m = json.loads(mf.read_text(encoding="utf-8"))
-        NL, BS = chr(10), chr(92)
-        css = "".join((pdir / n).read_text(encoding="utf-8") + NL for n in m["css"])
-        js = "".join("<script>" + (pdir / n).read_text(encoding="utf-8").replace("</script", "<" + BS + "/script") + "</script>" + NL for n in m["js"])
-        if "</head>" not in html or "</body>" not in html:
-            return html
-        html = html.replace("</head>", "<style>" + css + "</style>" + NL + "</head>", 1)
-        i = html.rfind("</body>")
-        return html[:i] + js + html[i:]
-    except Exception as e:  # noqa: BLE001
-        print("warn: plus inject skipped:", e)
-        return html
+    manifest = json.loads((pdir / "manifest.json").read_text(encoding="utf-8"))
+    css = "\n".join((pdir / n).read_text(encoding="utf-8") for n in manifest["css"])
+    scripts = []
+    for name in manifest["js"]:
+        js = (pdir / name).read_text(encoding="utf-8")
+        if "</script" in js.lower():
+            raise ValueError(f"unexpected closing script tag in {name}")
+        scripts.append(f"<script>{js}</script>")
+    if "</head>" not in html or "</body>" not in html:
+        raise ValueError("incomplete template")
+    html = html.replace("</head>", f"<style>{css}</style>\n</head>", 1)
+    i = html.rindex("</body>")
+    return html[:i] + "\n".join(scripts) + html[i:]
+
+
+def protect_scripts(html):
+    # Inline scripts are bundled at build time. Authorize only their exact contents.
+    scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+    if not scripts:
+        raise ValueError("missing application script")
+    hashes = " ".join(
+        "'sha256-" + base64.b64encode(hashlib.sha256(js.encode()).digest()).decode() + "'"
+        for js in scripts
+    )
+    policy = f"script-src {hashes}; object-src 'none'; base-uri 'none'"
+    return html.replace("<!--SCRIPT_POLICY-->", f'<meta http-equiv="Content-Security-Policy" content="{policy}">')
 
 
 def main():
     snap_path = HERE / "snapshot.json"
     meta_path = HERE / "snapshot.meta.json"
     meta_note = ""
-    if "--offline" in sys.argv and snap_path.exists():
+    if "--offline" in sys.argv:
+        if not snap_path.exists():
+            raise SystemExit("offline build requires site/snapshot.json")
         rows = json.loads(snap_path.read_text(encoding="utf-8"))
         if not rows:
             raise SystemExit("abort: offline snapshot.json is empty (0 rows)")
@@ -125,29 +152,25 @@ def main():
                 f"abort: fetched {len(rows)} rows (< {MIN_ROW_RATIO:.0%} of previous {prev_count} rows); "
                 "keeping existing snapshot.json"
             )
-        snap_path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
-        meta_path.write_text(json.dumps({"snapshot_at": snapshot_at}, ensure_ascii=False), encoding="utf-8")
     tpl = (HERE / "template.html").read_text(encoding="utf-8")
-    safe = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
+    if tpl.count("<!--SCRIPT_POLICY-->") != 1:
+        raise ValueError("missing or duplicate script policy marker")
     col_list = colleges()
-    html = tpl.replace("/*COLLEGES*/", "const COLLEGES=" + safe(col_list) + ";")
-    html = html.replace("/*SNAPSHOT*/", "const snapshot=" + safe(rows) + ";")
-    html = html.replace("/*SNAPSHOT_AT*/", "const SNAPSHOT_AT=" + safe(snapshot_at) + ";")
-    rules_note = ""
-    if "/*ORIGIN_RULES*/" in html:
-        rules_path = HERE / "origin_rules.json"
-        if not rules_path.exists():
-            raise SystemExit(
-                f"abort: template contains /*ORIGIN_RULES*/ but {rules_path} does not exist; keeping existing index.html"
-            )
-        origin_rules = json.loads(rules_path.read_text(encoding="utf-8-sig"))
-        html = html.replace("/*ORIGIN_RULES*/", "const ORIGIN_RULES=" + safe(origin_rules) + ";")
-        rules_note = " | origin_rules ok"
-    html = inject_plus(html)
+    rules = json.loads((HERE / "origin_rules.json").read_text(encoding="utf-8-sig"))
+    html = render_template(tpl, {
+        "COLLEGES": ("COLLEGES", col_list),
+        "SNAPSHOT": ("snapshot", rows),
+        "SNAPSHOT_AT": ("SNAPSHOT_AT", snapshot_at),
+        "ORIGIN_RULES": ("ORIGIN_RULES", rules),
+    })
+    html = protect_scripts(inject_plus(html))
+    if "--offline" not in sys.argv:
+        snap_path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        meta_path.write_text(json.dumps({"snapshot_at": snapshot_at}), encoding="utf-8")
     (HERE / "index.html").write_text(html, encoding="utf-8")
     print(
         f"built site/index.html | rows {len(rows)} | snapshot_at {snapshot_at}{meta_note} "
-        f"| colleges {len(col_list)}{rules_note} | bytes {len(html.encode('utf-8'))}"
+        f"| colleges {len(col_list)} | origin_rules ok | bytes {len(html.encode('utf-8'))}"
     )
 
 

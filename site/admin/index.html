@@ -734,7 +734,16 @@ details.fold[open] summary{
  .hb{grid-template-columns:minmax(72px,34%) 1fr auto}
 }
 </style>
-</head>
+<style>
+@font-face{font-family:Hyoon;src:url(../pretendard.woff2) format('woff2');font-display:swap;font-weight:100 900}
+:root{--bg:#f5f7fb;--panel:#eaf2ff;--ink:#18273e;--sub:#52637b;--line:#e1e7f0;--radius:15px;--btn-radius:10px;--max:1440px}
+body,button,input,select,textarea{font-family:Hyoon,system-ui,sans-serif;letter-spacing:-.02em}
+.nav-list button[aria-selected=true]{color:#164fc4;border-left-color:#195bdc}
+.nav-list button{border-radius:9px;min-height:44px}
+.card{border-radius:16px}
+.btn:not(.ghost,.danger),.btn-fill{background:#195bdc;border-color:#195bdc;color:white}
+:focus-visible{outline:3px solid #4180ed;outline-offset:2px}
+</style></head>
 <body>
 
 <div id="mock-banner" class="mock-banner" role="status" hidden>가짜 데이터 모드 (로컬 시험 전용 · 실제 서버 요청 차단됨)</div>

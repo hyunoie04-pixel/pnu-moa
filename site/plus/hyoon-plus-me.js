@@ -57,20 +57,20 @@ function decorateDetail(a){
 }
 HP.decorateDetail=decorateDetail;
 document.addEventListener('click',e=>{
- const hh=decodeURIComponent(location.hash.slice(1));const a=HP.findNotice(hh);
+ const hh=routeHash();const a=HP.findNotice(hh);
  if(e.target.closest('[data-hp-mycal]')&&a){if(calItemOf(a.id)){location.hash='me';W.HP_ME_TAB='cal';return}addToMyCal(a,'detail');return}
  if(e.target.closest('[data-hp-pf-from]')&&a){HP.requireLogin('포트폴리오는 로그인 후 쓸 수 있어요',()=>openPfForm(null,a))}
 });
 
 /* ---------- 마이페이지 ---------- */
 let tab='cal';
-const TABS_ME=[['cal','내 일정'],['pf','포트폴리오'],['team','내 팀'],['set','설정']].filter(t=>t[0]!=='team'||HP.flags.teams);
+const TABS_ME=[['cal','내 일정'],['atlas','학과 아틀라스'],['study','졸업학점'],['pf','포트폴리오'],['team','내 팀'],['set','설정']].filter(t=>t[0]!=='team'||HP.flags.teams);
 function renderMe(){
  const sec=document.getElementById('me');if(!sec)return;
  if(W.HP_ME_TAB){tab=W.HP_ME_TAB;W.HP_ME_TAB=null}
  const u=DB.me();
  if(!u||!u.onboarded){
-  sec.innerHTML=`<div class="wrap hp-page"><div class="empty"><p>${u?'가입을 마치면 마이페이지를 쓸 수 있어요.':'로그인하면 내 일정, 포트폴리오, 팀을 한곳에서 볼 수 있어요.'}</p><button type="button" class="btn-fill" id="me-login">${u?'가입 이어서 하기':'로그인'}</button></div></div>`;
+  sec.innerHTML=`<div class="wrap hp-page"><div class="empty"><p>${u?'가입을 마치면 마이페이지를 쓸 수 있어요.':'로그인하면 내 일정, 학과 아틀라스, 졸업학점과 팀을 한곳에서 볼 수 있어요.'}</p><button type="button" class="btn-fill" id="me-login">${u?'가입 이어서 하기':'로그인'}</button></div></div>`;
   document.getElementById('me-login').onclick=()=>u?HP.openOnboarding():HP.openLogin();return;
  }
  const cal=myCal(),pf=DB.list('pf',x=>x.uid===u.id);
@@ -102,7 +102,7 @@ function renderMe(){
  if(tab==='cal')renderCal(body,u);
  if(tab==='pf')renderPf(body,u);
  if(tab==='team')(HP.renderMyTeams||(()=>{body.innerHTML=''}))(body,u);
- if(tab==='set')renderSet(body,u);
+ if(tab==='set')renderSet(body,u);if(tab==='atlas'||tab==='study')HP.academic(tab,body,u);
 }
 HP.renderMe=renderMe;
 
@@ -229,8 +229,9 @@ function printPf(u,items){
  <h1>${h(u.nickname)} · 활동 기록</h1><p class="sub">${h([u.college,u.dept].filter(Boolean).join(' '))} · 희망 직무: ${h((u.jobs||[]).map(HP.jobName).join(', '))}</p>
  ${items.map(x=>`<div class="it"><h2><span class="t">${h(x.type)}</span>${h(x.title)}</h2><p class="m">${h([x.org,pfPeriod(x),x.result].filter(Boolean).join(' · '))}</p><p><b>역할</b> ${h(x.role)}</p><p>${h(x.desc)}</p>${x.skills.length?`<p class="m">${x.skills.map(s=>'#'+h(s)).join(' ')}</p>`:''}${safeUrl(x.link)?`<p class="m">${h(safeUrl(x.link))}</p>`:''}</div>`).join('')}
  <p class="f">효온(hyon.kr)에서 본인이 직접 기록한 내용이며, 효온이 활동 사실을 확인·인증하지 않았습니다.</p>
- <script>setTimeout(function(){print()},300)<\/script></body></html>`);
+ </body></html>`);
  w.document.close();
+ setTimeout(()=>{if(!w.closed)w.print()},300);
 }
 
 function renderSet(body,u){
@@ -278,12 +279,12 @@ function renderSet(body,u){
   const inp=d.querySelector('#del-ok'),go=d.querySelector('#del-go');
   inp.addEventListener('input',()=>{go.disabled=inp.value.trim()!=='탈퇴'});
   d.querySelector('#del-form').onsubmit=e=>{e.preventDefault();if(inp.value.trim()!=='탈퇴')return;
-   d.close();DB.deleteMe();HP.renderAuth();HP.toast('탈퇴했어요. 그동안 고마웠어요');location.hash='mine'};
+   d.close();HP.clearProgress(DB.me());DB.deleteMe();HP.renderAuth();HP.toast('탈퇴했어요. 그동안 고마웠어요');location.hash='mine'};
   setTimeout(()=>inp.focus(),50);
  };
 }
 
 HP.on('route',r=>{if(r==='me')renderMe()});
-HP.on('auth',()=>{if(location.hash==='#me')renderMe();const hh=decodeURIComponent(location.hash.slice(1));const a=HP.findNotice(hh);if(a)decorateDetail(a)});
-HP.on('ready',()=>{const hh=decodeURIComponent(location.hash.slice(1));const a=HP.findNotice(hh);if(a)decorateDetail(a)});
+HP.on('auth',()=>{if(location.hash==='#me')renderMe();const hh=routeHash();const a=HP.findNotice(hh);if(a)decorateDetail(a)});
+HP.on('ready',()=>{const hh=routeHash();const a=HP.findNotice(hh);if(a)decorateDetail(a)});
 })();
