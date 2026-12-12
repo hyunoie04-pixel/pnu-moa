@@ -21,6 +21,7 @@
   "hyoon-auth.js",
   "hyoon-server.js",
   "academic.js",
-  "garden.js"
+  "garden.js",
+  "sharing.js"
  ]
 }

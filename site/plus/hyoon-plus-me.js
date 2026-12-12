@@ -102,7 +102,7 @@ function renderMe(){
  if(tab==='cal')renderCal(body,u);
  if(tab==='pf')renderPf(body,u);
  if(tab==='team')(HP.renderMyTeams||(()=>{body.innerHTML=''}))(body,u);
- if(tab==='set')renderSet(body,u);if(tab==='atlas'||tab==='study')HP.academic(tab,body,u);
+ if(tab==='set'){renderSet(body,u);HP.sharing?.(body,u);}if(tab==='atlas'||tab==='study')HP.academic(tab,body,u);
 }
 HP.renderMe=renderMe;
 
