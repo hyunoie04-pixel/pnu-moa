@@ -277,6 +277,11 @@ function renderAuth(){
  const s=document.getElementById('hp-auth');if(!s)return;
  const u=HPDB.me();
  if(!u){s.innerHTML='<button type="button" class="hp-login-btn" id="hp-login">로그인</button>';document.getElementById('hp-login').onclick=()=>openLogin();return}
+ if(!u.onboarded){
+  s.innerHTML='<button type="button" class="hp-login-btn" id="hp-resume">가입 계속</button>'
+  document.getElementById('hp-resume').onclick=()=>openOnboarding()
+  return
+ }
  const nm=u.nickname||(u.email||'회원').split('@')[0];
  s.innerHTML=`<a class="hp-me-btn" href="#me" aria-label="마이페이지"><span class="hp-av" aria-hidden="true">${h(nm.slice(0,1))}</span><span class="hp-me-name">${h(nm)}</span></a>`;
 }
@@ -288,6 +293,7 @@ HP.renderAuth=renderAuth;
 const G_SVG='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></svg>';
 const K_SVG='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#000" d="M12 3.5C6.8 3.5 2.6 6.8 2.6 10.9c0 2.6 1.7 4.9 4.3 6.2l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.4 0 .8.1 1.2.1 5.2 0 9.4-3.3 9.4-7.4S17.2 3.5 12 3.5z"/></svg>';
 function openLogin(reason,then){
+ if(HPDB.me()&&!HPDB.me().onboarded)return openOnboarding(then)
  const d=modal(`<div class="hp-login">
   <h2>${reason?h(reason):'로그인하고 내 기록을 모아 보세요'}</h2>
   <p class="hp-sub">쓰던 계정으로 바로 시작해요. 메일 인증 없이 가입돼요. 공고 보기는 로그인 없이도 돼요.</p>
@@ -330,7 +336,10 @@ HP.openLogin=openLogin;
 
 /* ---------- 첫 로그인 온보딩: 소속 → 희망 직무 → 관심 분야 → 동의 ---------- */
 function openOnboarding(then,editMode){
+ if(document.querySelector('dialog[open] #hp-ob'))return
+ let prediction=false
  const u=HPDB.me();if(!u)return;
+ const signupId=u.id;
  const p=(typeof profile!=='undefined'&&profile)||{};
  const st={course:u.course||p.course||'학부',college:u.college||p.college||'',dept:u.dept||p.dept||'',grade:u.grade||p.grade||'',
   nickname:u.nickname||'',jobs:(u.jobs||[]).slice(),subs:(u.subs&&u.subs.length?u.subs:(p.subs||[])).slice(),consent:Object.assign({},u.consent)};
@@ -357,7 +366,7 @@ function openOnboarding(then,editMode){
    <div class="hp-chips" id="ob-subs">${SUBS.map(s=>`<label class="hp-chip"><input type="checkbox" value="${h(s)}"${st.subs.includes(s)?' checked':''}><span>${h(s)}</span></label>`).join('')}</div>`;
   if(step===3)body=`<h2>거의 다 됐어요</h2><p class="hp-sub">필수 항목에 동의해야 가입이 끝나요. 선택 항목은 언제든 마이페이지 > 설정에서 바꿀 수 있어요.</p>
    <div class="hp-consent">
-    <label><input type="checkbox" id="c-all"><b>전체 동의</b></label>
+    <label><input type="checkbox" id="c-all"><b>필수 항목만 모두 동의</b></label>
     <label><input type="checkbox" data-c="terms"${st.consent.terms?' checked':''}><span><em class="req">필수</em> 이용약관 동의</span></label>
     <label><input type="checkbox" data-c="age14"${st.consent.age14?' checked':''}><span><em class="req">필수</em> 만 14세 이상이에요</span></label>
     <label><input type="checkbox" data-c="privacy"${st.consent.privacy?' checked':''}><span><em class="req">필수</em> 개인정보 수집·이용 동의 <small>가입 때 입력하는 소속·학년·희망 직무 등을 저장해요 · 맞춤 공고 안내와 개인을 알아볼 수 없는 통계 분석에 써요 · 탈퇴 시 바로 삭제</small></span></label>
@@ -374,10 +383,17 @@ function openOnboarding(then,editMode){
     ${HP.flags.consentKinds.includes('research')?`<label><input type="checkbox" data-c="research"${st.consent.research?' checked':''}><span><em class="opt">선택</em> 서비스 개선·통계 분석에 이용 기록 활용 <small>본 공고·저장·검색·일정 담기 기록을 내 계정과 연결해 분석해요(예: "공대생이 많이 보는 공고"). 분석 결과는 개인을 알아볼 수 없는 통계로만 써요 · 동의 철회 또는 탈퇴 시 연결을 끊어요</small></span></label>`:''}
     ${HP.flags.consentKinds.includes('personalize')?`<label><input type="checkbox" data-c="personalize"${st.consent.personalize?' checked':''}><span><em class="opt">선택</em> 맞춤 추천에 내 이용 기록 반영 <small>자주 본 분야를 추천 순서에 반영해요</small></span></label>`:''}
     ${HP.flags.consentKinds.includes('notify')?`<label><input type="checkbox" data-c="notify"${st.consent.notify?' checked':''}><span><em class="opt">선택</em> 마감 알림 메일 받기 <small>내 일정에 담은 공고의 마감 전 알림 (시안에서는 발송 안 함)</small></span></label>`:''}
+   </div>
+   <div class="hp-consent prediction-consent">
+    <label><input type="checkbox" id="ob-prediction" ${prediction?'checked':''} aria-describedby="ob-purpose"><span><em class="opt">선택</em> 공고 관심도 예측 모델 학습에 참여</span></label>
+    <p id="ob-purpose">홍보할 공고를 고를 때 참고할 수 있도록 5명 이상 집단의 열람 후 저장·원문 이동 비율을 예측해요. 개인별 예측은 하지 않아요.</p>
+    <p>동의 이후 임의 코드, 단과대·학과·학년, 날짜, 공고 구분값·분류와 열람·저장·원문 이동 여부를 최대 30일 보관해요. 모델도 30일간 보관해요.</p>
+    <p><b>참여하지 않아도 가입할 수 있어요.</b> 마이페이지 → 설정에서 언제든 변경할 수 있어요. 동의는 철회 또는 탈퇴까지 유지되며 그때 참여 기록을 삭제하고 관련 모델을 폐기해요.</p>
+    <p>학생별 이용 기록 공유와 별개예요. 로그인 없이도 수집되는 이용 통계는 페이지 하단에서 끌 수 있어요.${statsOff()?' 현재 집계가 꺼져 있어 동의해도 다시 켜기 전까지 기록을 보내지 않아요.':''}</p>
    </div><p class="hp-err" id="ob-err" role="alert"></p>`;
   const last=step===3||editMode&&step===2;
   box.innerHTML=head+body+`<div class="hp-actions">${step>0?'<button type="button" class="btn-outline" id="ob-prev">이전</button>':'<span></span>'}<button type="button" class="btn-fill" id="ob-next">${last?(editMode?'저장':'가입 완료'):'다음'}</button></div>`;
-  bind();
+  bind();d.scrollTop=0;
  }
  function bind(){
   const q=s=>box.querySelector(s);
@@ -396,22 +412,39 @@ function openOnboarding(then,editMode){
   }
   if(step===2)q('#ob-subs').onchange=()=>{st.subs=[...box.querySelectorAll('#ob-subs input:checked')].map(i=>i.value)};
   if(step===3){
+   q('#ob-prediction').onchange=e=>{prediction=e.target.checked}
    const all=q('#c-all'),boxes=[...box.querySelectorAll('[data-c]')];
-   const syncAll=()=>{all.checked=boxes.every(b=>b.checked)};syncAll();
-   all.onchange=()=>{boxes.forEach(b=>{b.checked=all.checked;st.consent[b.dataset.c]=all.checked})};
+   const syncAll=()=>{all.checked=boxes.filter(b=>['terms','privacy','age14'].includes(b.dataset.c)).every(b=>b.checked)};syncAll();
+   all.onchange=()=>{boxes.filter(b=>['terms','privacy','age14'].includes(b.dataset.c)).forEach(b=>{b.checked=all.checked;st.consent[b.dataset.c]=all.checked})};
    boxes.forEach(b=>b.onchange=()=>{st.consent[b.dataset.c]=b.checked;syncAll()});
   }
   const prev=q('#ob-prev');if(prev)prev.onclick=()=>{collect();step--;draw()};
-  q('#ob-next').onclick=()=>{
+  q('#ob-next').onclick=async()=>{
    collect();
    if(step===0&&!st.college){toast('단과대학을 골라 주세요');return}
    if(step===1&&!st.jobs.length){toast('하나 이상 골라 주세요. 잘 모르겠으면 "아직 모르겠어요"를 골라요');return}
    const last=step===3||editMode&&step===2;
    if(!last){log('onboard_step',{step:step+1,step_name:steps[step],edit:!!editMode});step++;draw();return}
    if(!editMode&&!(st.consent.terms&&st.consent.privacy&&st.consent.age14)){q('#ob-err').textContent='필수 항목 세 개에 동의해 주세요. 만 14세 미만은 가입할 수 없어요.';return}
-   const before=HPDB.me();const firstTime=!before.onboarded;
+   const before=HPDB.me()
+   if(!before||before.id!==signupId){d.close();toast('로그인한 계정을 다시 확인해 주세요.');return}
+   const firstTime=!before.onboarded
+   if(firstTime&&editMode){d.close();openOnboarding(then);return}
    const consent=editMode?before.consent:Object.assign(st.consent,{at:nowISO()});
-   const u=HPDB.updateMe({nickname:st.nickname.trim()||before.email.split('@')[0].slice(0,12),course:st.course,college:st.college,dept:st.dept,grade:st.grade,jobs:st.jobs,subs:st.subs,consent,onboarded:true});
+   const patch={nickname:st.nickname.trim().slice(0,16)||'효온회원',course:st.course,college:st.college,dept:st.dept,grade:st.grade,jobs:st.jobs,subs:st.subs,consent,onboarded:true}
+   let u
+   if(firstTime&&!W.HYOON_PREVIEW){
+    const next=q('#ob-next')
+    if(next.disabled)return
+    const lock=on=>{box.querySelectorAll('button,input').forEach(el=>el.disabled=on);next.textContent=on?'저장 중…':'가입 완료'}
+    q('#ob-err').textContent='';lock(true)
+    try{u=await HP.finishSignup(patch,prediction,signupId)}
+    catch{
+     lock(false)
+     q('#ob-err').textContent='가입 저장을 확인하지 못했어요. 연결 상태를 확인한 뒤 다시 시도해 주세요. 계속되면 새로고침해 주세요.'
+     return
+    }
+   }else u=HPDB.updateMe(patch)
    syncProfileFromUser(u);
    log(firstTime?'onboard_done':'profile_edit',{jobs_n:st.jobs.length,subs_n:st.subs.length,consent_research:!!consent.research,consent_personalize:!!consent.personalize});
    log('job_set',{keyword:st.jobs.join(',').slice(0,80)});

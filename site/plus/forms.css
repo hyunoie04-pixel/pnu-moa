@@ -378,3 +378,12 @@ header .quick-team:focus-visible,header .tabs #tab-teams:focus-visible{
  0%{box-shadow:0 4px 12px #195bdc30,0 0 0 0 #195bdc55}
  85%,100%{box-shadow:0 4px 12px #195bdc30,0 0 0 7px #195bdc00}
 }
+
+#hp-ob .prediction-consent{margin-top:14px;padding:15px;background:#f6f9ff;border:1px solid #cfdef5;border-radius:14px;gap:7px;word-break:keep-all;overflow-wrap:anywhere}
+#hp-ob .prediction-consent label{font-size:15px;font-weight:700;line-height:1.5;padding:3px 0 8px;cursor:pointer;border-bottom:1px solid #dbe7fa}
+#hp-ob .prediction-consent p{font-size:13px;color:#425776;line-height:1.6;margin:0}
+#hp-ob .prediction-consent .opt{color:#1755bf}
+#hp-ob .hp-consent input{accent-color:#195bdc}
+#hp-ob .prediction-consent:has(input:checked){border-color:#195bdc;background:#eff5ff}
+#hp-ob .hp-consent label{cursor:pointer}
+#hp-ob #ob-err{overflow-wrap:anywhere}

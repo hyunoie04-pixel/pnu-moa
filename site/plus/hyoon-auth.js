@@ -14,7 +14,7 @@ const sb=W.supabase.createClient(CFG.url,CFG.key,{auth:{flowType:'pkce',persistS
 const KINDS=['terms','privacy','age14','research','personalize','notify'];
 let pushed={};            // 서버에 이미 기록된 동의 상태
 let warned=false;
-const warn=(what,err)=>{console.warn('[hyoon-auth]',what,err&&err.message||err);if(!warned){warned=true;HP.toast('시험 서버 저장에 실패했어요 ('+what+')')}};
+const warn=(what,err)=>{console.warn('[hyoon-auth]',what,err&&err.message||err);if(!warned){warned=true;HP.toast('저장에 실패했어요 ('+what+')')}};
 
 /* ---------- 서버 프로필 ⇄ 시안 회원 ---------- */
 function fromRow(r){return {nickname:r.nickname||'',verified:!!r.verified_pnu,pnu_email:r.pnu_email||'',pnu_verified_at:r.pnu_verified_at||null,
@@ -110,6 +110,19 @@ async function onSession(session,fresh){
 
 /* ---------- 내보내기: 시안의 저장 지점을 서버로도 보낸다 ---------- */
 const _update=DB.updateMe.bind(DB);
+HP.finishSignup=async(patch,prediction,uid)=>{
+ const {data:{session}}=await sb.auth.getSession()
+ if(session?.user.id!==uid||DB.me()?.id!==uid)throw new Error('session')
+ const c=patch.consent
+ const {nickname,course,college,dept,grade,jobs,subs}=toRow({...DB.me(),...patch})
+ const result=await sb.rpc('hy_finish_signup',{
+  profile_data:{nickname,course,college,dept,grade,jobs,subs},
+  accept_terms:c.terms===true,accept_privacy:c.privacy===true,age_ok:c.age14===true,prediction:prediction===true
+ })
+ if(result.error||result.data!==true||DB.me()?.id!==uid)throw new Error('registration')
+ Object.assign(pushed,{terms:true,privacy:true,age14:true})
+ return _update(patch)
+}
 DB.updateMe=function(patch){
  const u=_update(patch);
  if(u)push(u,patch);
@@ -170,7 +183,7 @@ sb.auth.initialize().then(({error})=>{
  setTimeout(cleanUrl,800);
 });
 sb.auth.onAuthStateChange((ev,session)=>{
- if(ev==='SIGNED_OUT'){liveUid=null;_out();HP.renderAuth();HP.emit('auth');return}
+ if(ev==='SIGNED_OUT'){obShown=false;liveUid=null;_out();HP.renderAuth();HP.emit('auth');return}
  if((ev==='SIGNED_IN'||ev==='INITIAL_SESSION')&&session){
   const fresh=sessionStorage.getItem('hp-oauth-go')==='1';
   if(fresh)sessionStorage.removeItem('hp-oauth-go');
