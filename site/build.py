@@ -8,6 +8,8 @@ import hashlib
 import csv
 import json
 import re
+import os
+import subprocess
 import sys
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -92,12 +94,12 @@ def inject_plus(html):
         js = (pdir / name).read_text(encoding="utf-8")
         if "</script" in js.lower():
             raise ValueError(f"unexpected closing script tag in {name}")
-        scripts.append(f"<script>{js}</script>")
+        scripts.append(js)
     if "</head>" not in html or "</body>" not in html:
         raise ValueError("incomplete template")
     html = html.replace("</head>", f"<style>{css}</style>\n</head>", 1)
     i = html.rindex("</body>")
-    return html[:i] + "\n".join(scripts) + html[i:]
+    return html[:i] + "<script>" + "\n;\n".join(scripts) + "</script>" + html[i:]
 
 
 def protect_scripts(html):
@@ -111,6 +113,61 @@ def protect_scripts(html):
     )
     policy = f"script-src {hashes}; object-src 'none'; base-uri 'none'"
     return html.replace("<!--SCRIPT_POLICY-->", f'<meta http-equiv="Content-Security-Policy" content="{policy}">')
+
+
+def optimize_assets(html):
+    """Optionally shrink static assets before calculating CSP and integrity hashes."""
+    binary = os.environ.get("HYOON_ESBUILD")
+    if not binary:
+        return html
+
+    def shrink(match):
+        tag, source = match.groups()
+        if tag == "script" and "const snapshot=" in source:
+            return match[0]
+        ext = "js" if tag == "script" else "css"
+        result = subprocess.run(
+            [binary, "--loader=" + ext, "--minify-whitespace", "--charset=utf8",
+             "--legal-comments=inline", "--target=es2020"],
+            input=source.encode(), stdout=subprocess.PIPE, check=True,
+        ).stdout.decode()
+        if "</" + tag in result.lower():
+            raise ValueError("Unexpected closing tag in compressed asset")
+        return f"<{tag}>{result}</{tag}>"
+
+    return re.sub(r"<(script|style)>(.*?)</\1>", shrink, html, flags=re.S)
+
+
+def cache_assets(html):
+    """Keep CSP hashes and add matching integrity metadata for cacheable modules."""
+    assets = HERE / "assets"
+    assets.mkdir(exist_ok=True)
+
+    def store(body, ext):
+        raw = body.encode()
+        digest = hashlib.sha256(raw)
+        name = f"hyoon-{digest.hexdigest()[:20]}.{ext}"
+        (assets / name).write_bytes(raw)
+        sri = "sha256-" + base64.b64encode(digest.digest()).decode()
+        return f"assets/{name}", sri
+
+    head, body = html.split("</head>", 1)
+    css = "\n".join(re.findall(r"<style>(.*?)</style>", head, re.S))
+    href, integrity = store(css, "css")
+    head = re.sub(r"<style>.*?</style>", "", head, flags=re.S)
+    head += f'<link rel="stylesheet" href="{href}" integrity="{integrity}">'
+    preload = []
+
+    def module(m):
+        # Small inline blocks include the frequently changing notice snapshot.
+        if "const snapshot=" in m[1] or len(m[1]) < 1024:
+            return m[0]
+        src, sri = store(m[1], "js")
+        preload.append(f'<link rel="preload" as="script" href="{src}" integrity="{sri}">')
+        return f'<script src="{src}" integrity="{sri}"></script>'
+
+    body = re.sub(r"<script>(.*?)</script>", module, body, flags=re.S)
+    return head + "".join(preload) + "</head>" + body
 
 
 def main():
@@ -163,7 +220,7 @@ def main():
         "SNAPSHOT_AT": ("SNAPSHOT_AT", snapshot_at),
         "ORIGIN_RULES": ("ORIGIN_RULES", rules),
     })
-    html = protect_scripts(inject_plus(html))
+    html = cache_assets(protect_scripts(optimize_assets(inject_plus(html))))
     if "--offline" not in sys.argv:
         snap_path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
         meta_path.write_text(json.dumps({"snapshot_at": snapshot_at}), encoding="utf-8")

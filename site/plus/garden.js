@@ -10,6 +10,18 @@ for(const b of row.children){
  b.hidden=false
  b.onclick=()=>browse(name,'')
 }
+const arrow=document.querySelector('.subjects-next')
+function syncArrow(){
+ const max=row.scrollWidth-row.clientWidth
+ arrow.hidden=max<=2
+ const back=row.scrollLeft>=max-3
+ arrow.textContent=back?'‹':'›'
+ arrow.setAttribute('aria-label',back?'처음 분야로 돌아가기':'다음 분야 보기')
+}
+arrow.onclick=()=>row.scrollTo({left:row.scrollLeft>=row.scrollWidth-row.clientWidth-3?0:row.scrollLeft+row.clientWidth*.86,behavior:smoothOrAuto()})
+row.addEventListener('scroll',syncArrow,{passive:true})
+new ResizeObserver(syncArrow).observe(row)
+syncArrow()
 function browse(name,query){
  if(originFilter!=='전체')setOriginFilter('전체')
  find.value=query
@@ -36,12 +48,29 @@ $('tab-teams')?.setAttribute('aria-label','팀원 모집')
 $('tab-saved').childNodes[0].textContent='저장함'
 const fit=document.querySelector('.fit-sec')
 const personal=$('personal')
+const extra=$('toggle-subs')
+function showSubs(on){
+ $('optional-subs').hidden=!on
+ extra.setAttribute('aria-expanded',String(on))
+ extra.textContent=on?'관심 분야 접기 −':'관심 분야 추가 ＋'
+}
+extra.onclick=()=>showSubs($('optional-subs').hidden)
+if(!profile){
+ fit.classList.add('first-fit')
+ fit.querySelector('.fit-title').textContent='내 학과에 맞는 공고 찾기'
+ fit.querySelector('.fit-sub').textContent='소속과 학년을 고르면 지원할 수 있는 공고를 모아드려요.'
+ fit.querySelector('.go').textContent='맞춤 공고 보기'
+ let dismissed=false
+ try{dismissed=sessionStorage.getItem('hy-fit-dismissed')==='1'}catch{}
+ opened(!dismissed)
+}else showSubs(true)
 function opened(value){
+ if(!profile&&!value)try{sessionStorage.setItem('hy-fit-dismissed','1')}catch{}
  fit.classList.toggle('is-open',value)
  personal.setAttribute('aria-expanded',String(value))
 }
 personal.onclick=()=>{
- if(fit.classList.contains('is-open')){opened(false);return}
+ if(fit.classList.contains('is-open')&&profile){opened(false);return}
  opened(true)
  if(!profile||editingProfile)openProfileEditor()
  else {$('fit-panel').scrollIntoView({block:'start',behavior:smoothOrAuto()});$('fit-edit').focus({preventScroll:true})}
@@ -59,6 +88,11 @@ document.querySelector('.bar-right').insertAdjacentHTML('beforeend','<a class="q
 fit.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.tagName!=='SELECT'){opened(false);personal.focus()}})
 document.querySelector('.bar-right').insertAdjacentHTML('beforeend','<a href="#me" class="my-entry" aria-label="마이페이지"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg><span>마이페이지</span></a>')
 const refresh=()=>{
+ if(profile&&fit.classList.contains('first-fit')){
+  fit.classList.remove('first-fit')
+  fit.querySelector('.fit-title').textContent='맞춤 설정'
+  showSubs(true)
+ }
  const text=profile?(profile.dept||profile.college)+' 맞춤':'맞춤 설정'
  personal.lastChild.textContent=text
  document.querySelector('.my-entry').hidden=!!HP.db.me()

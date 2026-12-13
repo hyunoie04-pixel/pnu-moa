@@ -54,7 +54,7 @@ function openMore(){
   const b=e.target.closest('[data-more]');if(!b)return;const k=b.dataset.more;d.close();
   if(k==='ig'){try{W.track&&W.track('outbound',{notice_title:'instagram @hyon.kr',sub:null,tab:'more'})}catch{}W.open('https://www.instagram.com/hyon.kr/','_blank','noopener');return}
   if(k==='me'&&!u&&HP.openLogin){HP.openLogin();return}
-  if(k==='fit'){fitOpen=true;location.hash='mine';setTimeout(()=>{syncFit();const p=document.getElementById('fit-panel');if(p){const sum=document.getElementById('fit-summary-wrap');if(sum&&!sum.hidden){const e2=document.getElementById('fit-edit');if(e2)e2.click()}p.scrollIntoView({behavior:'smooth',block:'start'});const c=document.getElementById('college');if(c&&!c.closest('[hidden]'))setTimeout(()=>c.focus({preventScroll:true}),350)}},60);return}
+  if(k==='fit'){location.hash='mine';setTimeout(()=>openProfileEditor(),60);return}
   location.hash=k;
  });
  d.addEventListener('close',()=>d.remove());
@@ -78,29 +78,10 @@ function syncNav(){
 }
 addEventListener('hashchange',syncNav);
 
-/* ---------- 첫 방문 맞춤 설정: 휴대폰에서는 접어 두고 공고를 먼저 ---------- */
-let fitOpen=false;
-function syncFit(){
- const p=document.getElementById('fit-panel'),sum=document.getElementById('fit-summary-wrap');if(!p)return;
- if(!p.querySelector('.hp-fit-cta')){
-  p.insertAdjacentHTML('afterbegin',`<div class="hp-fit-cta"><div><b>단과대·학년을 고르면</b><span>지금 지원할 수 있는 공고만 골라 드려요</span></div><button type="button" class="hp-fit-open">맞춤 설정</button></div>`);
-  p.querySelector('.hp-fit-open').onclick=()=>{fitOpen=true;syncFit();const c=document.getElementById('college');if(c)c.focus()};
- }
- const notSet=!!(sum&&sum.hidden);
- p.classList.toggle('hp-fit-collapsed',MQ.matches&&notSet&&!fitOpen);
-}
-function watchFit(){
- const sum=document.getElementById('fit-summary-wrap');
- if(sum)new MutationObserver(()=>{if(!sum.hidden)fitOpen=false;syncFit()}).observe(sum,{attributes:true,attributeFilter:['hidden']});
- const form=document.getElementById('form');if(form)form.addEventListener('submit',()=>{fitOpen=false;setTimeout(syncFit,0)});
- MQ.addEventListener?MQ.addEventListener('change',syncFit):MQ.addListener(syncFit);
- syncFit();
-}
-
 /* ---------- 저장 개수 등 원본이 바꾸는 값 따라가기 ---------- */
 function watchSaved(){const sb=document.getElementById('saved-badge');if(sb)new MutationObserver(syncNav).observe(sb,{attributes:true,childList:true,characterData:true,subtree:true})}
 
-function start(){buildNav();watchFit();watchSaved();syncNav()}
+function start(){buildNav();watchSaved();syncNav()}
 if(HP.on)HP.on('ready',start);else if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 HP.on&&HP.on('route',syncNav);
 })();

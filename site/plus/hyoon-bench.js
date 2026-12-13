@@ -125,20 +125,14 @@ function pass(a,f){
  return true;
 }
 let baseList=[];
-const noticeOfLi=li=>{const c=li.querySelector('a.card');const id=c&&(c.getAttribute('href')||'').slice(1);return id?A.find(x=>x.id===id):null};
-const _renderAll=W.renderAll;
-W.renderAll=function(){
- _renderAll.apply(this,arguments);
- T(()=>{
-  const grid=document.getElementById('all-grid');if(!grid)return;
-  baseList=[...grid.querySelectorAll('.card-item')].map(li=>({li,a:noticeOfLi(li)})).filter(x=>x.a);
-  let shown=baseList.length;
-  if(nActive()){baseList.forEach(({li,a})=>{if(!pass(a,F)){li.remove();shown--}})}
-  const cnt=document.getElementById('all-count');
-  if(cnt&&nActive())cnt.textContent=cnt.textContent.replace(/\s*\d+건.*$/,'')+` ${shown}건 · 필터 ${nActive()}개 적용 중`;
-  if(nActive()&&!shown)grid.innerHTML=`<li class="empty"><p>필터에 맞는 공고가 없어요</p><button type="button" class="btn-outline" data-hp-fclear>검색·필터 초기화</button></li>`;
-  paintFilterBtn();
- });
+W.filterNotices=function(list){
+ baseList=list
+ const active=nActive()
+ const shown=active?list.filter(a=>pass(a,F)):list
+ const cnt=document.getElementById('all-count')
+ if(cnt&&active)cnt.textContent=cnt.textContent.replace(/\s*\d+건.*$/,'')+' '+shown.length+'건 · 필터 '+active+'개 적용 중'
+ T(paintFilterBtn)
+ return shown
 };
 function ensureFilterBtn(){
  const bar=document.querySelector('#all .origin-bar');if(!bar||bar.querySelector('.hp-filter-btn'))return;
@@ -151,7 +145,7 @@ function paintFilterBtn(){
 function openFilter(){
  const draft=JSON.parse(JSON.stringify(F));
  const d=document.createElement('dialog');d.className='hp-sheet hp-fsheet';d.setAttribute('aria-label','필터');
- const cnt=()=>baseList.filter(x=>pass(x.a,draft)).length;
+ const cnt=()=>baseList.filter(x=>pass(x,draft)).length;
  const draw=()=>{
   d.innerHTML=`<div class="hp-sheet-in"><div class="hp-sheet-grip" aria-hidden="true"></div><h2>필터</h2>
   ${GROUPS.map(g=>`<fieldset class="hp-fgroup"><legend>${g.name}${g.one?'':' <small>(여러 개 선택)</small>'}</legend><div class="hp-chips">${g.opts.map(([v,l])=>`<label class="hp-chip"><input type="checkbox" data-g="${g.k}" value="${h(v)}"${(draft[g.k]||[]).includes(v)?' checked':''}><span>${h(l)}</span></label>`).join('')}</div></fieldset>`).join('')}

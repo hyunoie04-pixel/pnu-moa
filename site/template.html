@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="ko">
-<head><script>(()=>{
+<head><meta charset="utf-8">
+<!--SCRIPT_POLICY-->
+<script>(()=>{
 const icons=[
  ['장학금','#1a9577','#d6f8ef','#ffcb52','<path d="M5 22h54v32H5z" rx="6"/><path fill="#10645f" d="M9 18h45v8H9z"/><circle cx="36" cy="21" r="15" fill="var(--sun)"/><path d="M29 17l4 9 3-8 3 8 4-9" stroke="#99650b" fill="none" stroke-width="2.5"/><rect y="27" x="5" width="54" height="29" rx="6"/><rect x="42" y="35" width="19" height="13" rx="5" fill="#fff"/><circle cx="49" cy="41" r="3"/>'],
  ['공모전','#f4a018','#fff1ca','#ffd357','<path stroke="currentColor" stroke-width="5" fill="none" d="M18 16H6Q6 35 24 35m22-19h12q0 19-18 19"/><path d="M14 9h36q-1 31-15 32v9h9v6H20v-6h9v-9Q15 40 14 9Z"/><path fill="var(--sun)" d="M14 9h18v32Q16 42 14 9"/><path fill="white" d="m32 13 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z"/><rect fill="#af6424" x="18" y="52" width="28" height="6" rx="2"/>'],
@@ -22,8 +24,6 @@ window.campusCover=a=>{
 }
 })()
 </script>
-<meta charset="utf-8">
-<!--SCRIPT_POLICY-->
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>효온, 부산대의 기회</title>
@@ -1975,7 +1975,7 @@ footer p{margin:0 0 10px;max-width:980px}
     <text x="97" y="22.5" fill="#FFFFFF" font-family="'Pretendard','Noto Sans KR',system-ui,sans-serif" font-size="13.5" font-weight="800" text-anchor="middle" letter-spacing=".5">ON</text>
     <circle cx="127" cy="18" r="9.5" fill="#FFFFFF"/>
    </svg>
-   <span class="brand-kr">효온</span>
+
   </a>
   <nav class="nav-center" aria-label="공고와 의견">
    <div class="tabs" role="tablist" aria-label="보기 방식">
@@ -1993,7 +1993,7 @@ footer p{margin:0 0 10px;max-width:980px}
    <a class="ig-link" href="https://www.instagram.com/hyon.kr/" target="_blank" rel="noopener" data-ig="header" aria-label="효온 인스타그램 @hyon.kr (새 창)" title="인스타그램 @hyon.kr"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none"/></svg></a>
    <button type="button" class="profile-trigger" id="profile-btn" aria-expanded="true" aria-controls="fit-panel">
     <span>내 정보</span>
-    <span class="profile-trigger-sub" id="profile-summary">미설정</span>
+    <span class="profile-trigger-sub" id="profile-summary">학과·학년 선택</span>
    </button>
   </div>
  </div>
@@ -2007,7 +2007,7 @@ footer p{margin:0 0 10px;max-width:980px}
  <div class="wrap">
   <div class="load-state" id="load-state" role="status" hidden>
    <p id="load-message"></p>
-   <button id="retry" type="button" hidden>다시 시도</button>
+   <button id="retry" type="button" hidden>공고 새로고침</button>
    <div class="skeleton" id="skeleton" aria-hidden="true"><span></span><span></span></div>
   </div>
  </div>
@@ -2067,7 +2067,8 @@ footer p{margin:0 0 10px;max-width:980px}
     </div>
   </div>
  </div>
- <nav class="subjects" aria-label="분야별 공고"></nav>
+ <div class="subject-strip"><nav class="subjects" id="subjects" aria-label="분야별 공고"></nav>
+ <button class="subjects-next" type="button" aria-controls="subjects" aria-label="다음 분야 보기" hidden>›</button></div>
 </div>
 <div class="fit-sec">
    <div class="wrap">
@@ -2087,7 +2088,8 @@ footer p{margin:0 0 10px;max-width:980px}
        <div class="field"><label for="college">단과대학</label><select id="college" required></select></div>
        <div class="field"><label for="dept">학과·전공</label><select id="dept"></select></div>
        <div class="field"><label for="grade">학년</label><select id="grade"></select></div>
-       <fieldset class="field fit-subs-field">
+       <button id="toggle-subs" type="button" aria-controls="optional-subs" aria-expanded="false">관심 분야 추가 ＋</button>
+       <fieldset class="field fit-subs-field" id="optional-subs" hidden>
         <legend>관심 분야 <span>(선택 · 여러 개 고르면 위로 먼저 보여드려요)</span></legend>
         <div class="fit-subs" id="fit-subs"></div>
        </fieldset>
@@ -2191,6 +2193,7 @@ footer p{margin:0 0 10px;max-width:980px}
     <p><span id="origin-note"></span>마감일과 대상은 원문에서 확인하세요</p>
    </div>
    <ul class="grid" id="all-grid" aria-label="전체 공고 목록"></ul>
+   <button id="more-notices" type="button" class="btn-outline" aria-controls="all-grid" hidden>공고 더 보기</button>
   </div>
  </section>
 
@@ -2348,6 +2351,10 @@ footer p{margin:0 0 10px;max-width:980px}
 </footer>
 
 <script>
+/*SNAPSHOT*/
+/*SNAPSHOT_AT*/
+</script>
+<script>
 function routeHash(){
  try{return decodeURIComponent(location.hash.slice(1))}catch{return ''}
 }
@@ -2358,8 +2365,7 @@ document.addEventListener('error',e=>{
  if(e.target.matches?.('img[data-fallback]'))e.target.remove();
 },true);
 /*COLLEGES*/
-/*SNAPSHOT*/
-/*SNAPSHOT_AT*/
+
 /*ORIGIN_RULES*/
 /* Supabase publishable key: meant to be public. Access is limited by row-level security (notices: read only, feedback: insert only). */
 const SB_URL='https://ykpobrafcugzsjusuhny.supabase.co',SB_KEY='sb_publishable_5QCXyy75eYyc_DzNGcx9Og_hsqACKN5';
@@ -3373,6 +3379,7 @@ function renderMine(){
  observeReveals();
 }
 
+let noticePageKey='',noticeLimit=12;
 function renderAll(){
  const act=A.filter(active),terms=$('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
  const originSeg=$('all-origin-seg')||$('origin-seg');
@@ -3386,7 +3393,24 @@ function renderAll(){
  let f=actByOrigin.filter(a=>(!sub||a.sub===sub)&&terms.every(t=>hit([a.title,a.cat,a.org,a.target,a.benefit,a.sub].join(' ').toLowerCase(),t)));
  f.sort($('sort').value==='new'?(x,y)=>y.date.localeCompare(x.date):cmpEnd);
  $('all-count').textContent=`${sub||'전체'} ${f.length}건`;
- $('all-grid').innerHTML=f.length?f.map(a=>card(a)).join(''):'<li class="empty"><p>이 조건에 맞는 공고가 없어요</p><button type="button" class="btn-outline" data-hp-fclear>검색·필터 초기화</button></li>';
+ if(window.filterNotices)f=window.filterNotices(f)
+ const key=JSON.stringify([originFilter,sub,terms,$('sort').value,f.map(a=>a.id)])
+ if(key!==noticePageKey){noticePageKey=key;noticeLimit=12}
+ const more=$('more-notices'),grid=$('all-grid')
+ function updateMore(){
+  more.hidden=f.length<=noticeLimit
+  more.textContent='공고 더 보기 · '+Math.min(f.length,noticeLimit)+' / '+f.length
+ }
+ updateMore()
+ more.onclick=()=>{
+  const start=noticeLimit
+  noticeLimit+=12
+  grid.insertAdjacentHTML('beforeend',f.slice(start,noticeLimit).map(a=>card(a)).join(''))
+  updateMore()
+  syncBookmarkUI();syncInterestUI()
+  grid.children[start]?.querySelector('a.card')?.focus({preventScroll:true})
+ }
+ grid.innerHTML=f.length?f.slice(0,noticeLimit).map(a=>card(a)).join(''):'<li class="empty"><p>이 조건에 맞는 공고가 없어요</p><button type="button" class="btn-outline" data-hp-fclear>검색·필터 초기화</button></li>';
 }
 
 /* ---------- saved tab (#saved) ---------- */

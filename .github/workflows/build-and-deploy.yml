@@ -45,13 +45,18 @@ jobs:
       - name: Build site with live Google Sheet snapshot
         # 시트 읽기가 실패하거나 행 수가 비정상(0건 또는 이전 대비 50% 미만)이면 여기서 실패하며,
         # 아래 배포 단계로 진행하지 않아 기존 GitHub Pages 배포본이 그대로 유지됨
-        run: python site/build.py
+        run: |
+          if npm install --prefix "$RUNNER_TEMP/hyoon-build" --no-audit --no-fund --ignore-scripts --no-save esbuild@0.25.12; then
+            export HYOON_ESBUILD="$RUNNER_TEMP/hyoon-build/node_modules/.bin/esbuild"
+          fi
+          python site/build.py
 
       - name: Prepare _site directory for Pages artifact
         run: |
           mkdir -p _site/admin
           cp site/pretendard.woff2 site/Pretendard-OFL.txt _site/
           cp site/index.html _site/index.html
+          cp -r site/assets _site/assets
           cp site/about.html _site/about.html
           cp site/terms.html _site/terms.html
           cp site/privacy.html _site/privacy.html

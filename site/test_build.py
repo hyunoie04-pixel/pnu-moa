@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import re
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -40,6 +41,22 @@ class SiteBuildTests(unittest.TestCase):
             digest = base64.b64encode(hashlib.sha256(js.encode()).digest()).decode()
             self.assertIn(f"'sha256-{digest}'", html.split("</head>")[0])
         self.assertNotRegex(html, r' on(?:error|load|click)="')
+
+    def test_cached_assets_match_policy_and_keep_styles_inside_js(self):
+        source = ('<head><!--SCRIPT_POLICY--><style>body{margin:0}</style></head>'
+                  '<body><script>const snapshot=[];</script><script>const html="' +
+                  'x' * 1100 + '<style>p{color:red}</style>";</script></body>')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(build, "HERE", build.Path(tmp)):
+            page = build.cache_assets(build.protect_scripts(source))
+            assets = re.findall(r'<(?:script src|link rel="stylesheet" href)="([^"]+)" integrity="([^"]+)"', page)
+            self.assertEqual(len(assets), 2)
+            for path, integrity in assets:
+                content = (build.HERE / path).read_bytes()
+                self.assertEqual(integrity, "sha256-" + base64.b64encode(hashlib.sha256(content).digest()).decode())
+                if path.endswith(".js"):
+                    self.assertIn("'" + integrity + "'", page)
+                    self.assertIn(b"<style>p{color:red}</style>", content)
+            self.assertIn("<script>const snapshot=[];</script>", page)
 
     def test_offline_never_fetches_when_snapshot_missing(self):
         with patch.object(build.sys, "argv", ["build.py", "--offline"]), \
