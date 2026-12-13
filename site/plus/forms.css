@@ -338,3 +338,43 @@ body .hp-modal .hp-form :is(.hp-hint,.hp-sub){word-break:keep-all;overflow-wrap:
  .first-fit #fit-panel .form{row-gap:9px}
  .first-fit #fit-panel .privacy summary{font-size:12px}
 }
+
+/* Team recruitment entry points */
+header .team-entry{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ padding:0 11px;height:36px;border-radius:12px;white-space:nowrap;
+ color:#124ec6;background:#e6f0ff;font-weight:750;line-height:1;
+ transition:background-color .18s,color .18s
+}
+header .team-entry::before{
+ content:"";width:7px;height:7px;border-radius:50%;background:currentColor
+}
+header :is(#tab-teams[aria-selected=true],#tab-teams:hover,.quick-team:hover,.quick-team:focus-visible) .team-entry{
+ color:white;background:#195bdc
+}
+header .quick-team:focus-visible,header .tabs #tab-teams:focus-visible{
+ outline:2px solid #195bdc;outline-offset:2px
+}
+#teams #tm-new,.detail-hero .hp-hero-team,.hp-team-cta{
+ box-shadow:0 4px 12px #195bdc30
+}
+@media(max-width:1159px){
+ header .team-entry{height:32px;padding:0 8px;gap:5px;border-radius:10px}
+ header .quick-team{padding:0}
+}
+@media(max-width:365px){
+ header .team-entry{padding:0 6px;gap:4px}
+ header .team-entry::before{width:5px;height:5px}
+}
+@media(prefers-reduced-motion:no-preference){
+ header .team-entry::before{animation:team-beacon 1.6s ease-out 2}
+ #teams #tm-new,.detail-hero .hp-hero-team{animation:team-focus 1.5s ease-out 2}
+}
+@keyframes team-beacon{
+ 0%{box-shadow:0 0 0 0 #195bdc65}
+ 85%,100%{box-shadow:0 0 0 7px #195bdc00}
+}
+@keyframes team-focus{
+ 0%{box-shadow:0 4px 12px #195bdc30,0 0 0 0 #195bdc55}
+ 85%,100%{box-shadow:0 4px 12px #195bdc30,0 0 0 7px #195bdc00}
+}

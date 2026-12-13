@@ -247,7 +247,7 @@ function injectChrome(){
  if(tabs&&!document.getElementById('tab-teams')){
   const b=document.createElement('button');
   b.className='tab';b.type='button';b.id='tab-teams';b.setAttribute('role','tab');b.setAttribute('aria-controls','teams');b.setAttribute('aria-selected','false');
-  b.innerHTML='팀원 모집<span class="hp-new">NEW</span>';
+  b.innerHTML='<span class="team-entry">팀원 모집</span>';
   const saved=document.getElementById('tab-saved');if(HP.flags.teams){tabs.insertBefore(b,saved);b.onclick=()=>{location.hash='teams'}}
   const me=document.createElement('button');
   me.className='tab hp-tab-me';me.type='button';me.id='tab-me';me.setAttribute('role','tab');me.setAttribute('aria-controls','me');me.setAttribute('aria-selected','false');me.textContent='마이';me.hidden=true;

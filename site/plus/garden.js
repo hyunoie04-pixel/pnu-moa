@@ -84,7 +84,7 @@ $('form').addEventListener('submit',()=>{
  opened(true)
  requestAnimationFrame(()=>{$('fit-panel').scrollIntoView({block:'start',behavior:smoothOrAuto()});$('fit-edit').focus({preventScroll:true})})
 })
-document.querySelector('.bar-right').insertAdjacentHTML('beforeend','<a class="quick-team" href="#teams">팀 찾기</a>')
+document.querySelector('.bar-right').insertAdjacentHTML('beforeend','<a class="quick-team" href="#teams" aria-label="팀원 모집"><span class="team-entry">팀 찾기</span></a>')
 fit.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target.tagName!=='SELECT'){opened(false);personal.focus()}})
 document.querySelector('.bar-right').insertAdjacentHTML('beforeend','<a href="#me" class="my-entry" aria-label="마이페이지"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg><span>마이페이지</span></a>')
 const refresh=()=>{
